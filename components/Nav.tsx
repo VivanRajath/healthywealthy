@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useMotionValueEvent, useScroll } from "framer-motion";
+import { motion, useMotionValueEvent, useScroll } from "framer-motion";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Menu, X, ArrowRight } from "lucide-react";
+import { Menu, X, ArrowRight, HeartPulse, Coins } from "lucide-react";
 import { Logo } from "./Logo";
 import { SButton } from "./SButton";
 import { useMode } from "./ModeProvider";
@@ -12,15 +12,49 @@ import type { Mode } from "@/lib/content";
 
 const links: { href: string; label: string; mode?: Mode }[] = [
   { href: "/#about", label: "About" },
-  { href: "/#plans", label: "Health", mode: "health" },
-  { href: "/#plans", label: "Wealth", mode: "wealth" },
+  { href: "/#plans", label: "Plans" },
   { href: "/#classes", label: "Classes", mode: "health" },
   { href: "/#markets", label: "Markets" },
   { href: "/#faq", label: "FAQ" },
 ];
 
+const sides: { id: Mode; label: string; Icon: typeof HeartPulse; color: string }[] = [
+  { id: "health", label: "Health", Icon: HeartPulse, color: "#1c8696" },
+  { id: "wealth", label: "Wealth", Icon: Coins, color: "#22540e" },
+];
+
+/*
+  Health or Wealth, always in reach. Switching changes the whole site: colours, the hero
+  photo and line, and what flies through the page (stones for Health, the rocket for Wealth).
+*/
+function SideToggle() {
+  const { mode, setMode } = useMode();
+  return (
+    <div className="navside" role="radiogroup" aria-label="Choose a side of the club">
+      {sides.map(({ id, label, Icon, color }) => {
+        const on = mode === id;
+        return (
+          <button
+            key={id}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            className={`navside__btn${on ? " is-on" : ""}`}
+            style={{ "--opt": color } as React.CSSProperties}
+            onClick={() => setMode(id)}
+          >
+            {on && <motion.span layoutId="navside-pill" className="navside__pill" transition={{ type: "spring", stiffness: 480, damping: 38 }} />}
+            <Icon size={15} strokeWidth={2} aria-hidden />
+            <span className="navside__label">{label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 // Class pages are about health only, so they leave the market ticker out.
-export function Nav({ ticker = true }: { ticker?: boolean }) {
+export function Nav({ ticker = true, sides: showSides = true }: { ticker?: boolean; sides?: boolean }) {
   const { setMode } = useMode();
   const [open, setOpen] = useState(false);
   const [onDark, setOnDark] = useState(true);
@@ -65,11 +99,12 @@ export function Nav({ ticker = true }: { ticker?: boolean }) {
         <Logo />
         <nav className="nav__tiles" aria-label="Primary">
           {links.map((l) => (
-            <a key={l.label} href={l.href} className="nav__tile" data-side={l.mode && l.label !== "Classes" ? l.mode : undefined} onClick={() => go(l)}>
+            <a key={l.label} href={l.href} className="nav__tile" onClick={() => go(l)}>
               {l.label}
             </a>
           ))}
         </nav>
+        {showSides && <SideToggle />}
         <a href="/#enquiry" className="nav__cta">
           <span>Book now</span>
           <span className="nav__cta-arrow" aria-hidden>
@@ -108,7 +143,8 @@ export function Nav({ ticker = true }: { ticker?: boolean }) {
         </Dialog.Root>
       </div>
       {ticker && (
-        <div className="nav__tape">
+        // The market tape belongs to the Wealth side.
+        <div className="nav__tape only-wealth">
           <div>
             <TickerTape />
           </div>

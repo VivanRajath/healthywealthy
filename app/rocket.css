@@ -893,3 +893,36 @@
 .story__rocket.is-3d > .rk {
   display: none;
 }
+
+/* ---------- One hero photo per side ---------- */
+.hero__photo {
+  position: absolute;
+  inset: 0;
+}
+
+.hero__media .hero__img {
+  position: absolute;
+  inset: 0;
+  transition: opacity 0.8s var(--ease);
+}
+
+.hero__media .hero__img--health {
+  object-position: 50% 58%;
+}
+
+[data-mode="health"] .hero__img--wealth,
+[data-mode="wealth"] .hero__img--health {
+  opacity: 0;
+}
+
+/* Health's tag on the hero line counts days, in the side's own colour. */
+.nifty__price--day {
+  background: var(--accent-2);
+  color: #ffffff;
+}
+
+/* The 1% mark on the heart's middle layer. */
+.rk__mark--heart {
+  font-size: 26px;
+  fill: rgba(255, 255, 255, 0.85);
+}

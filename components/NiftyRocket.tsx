@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { animate, motion, useMotionValue, useReducedMotion, useTransform, type MotionValue } from "framer-motion";
 import { RocketAnchor } from "./StoryRocket";
+import { useMode } from "./ModeProvider";
 import { rng, gauss, fmt } from "@/lib/market";
 
 /* Graph in a 1000 x 600 box that stretches with the hero. */
@@ -25,6 +26,35 @@ function buildPoints() {
   }
   return pts;
 }
+
+/* Health: a level heartbeat, like a monitor. The rider follows the flat baseline. */
+const climb = (_t: number) => 470;
+const xAt = (t: number) => 30 + t * 880;
+
+function buildSmooth() {
+  const pts: [number, number][] = [];
+  for (let i = 0; i <= 64; i++) pts.push([xAt(i / 64), climb(i / 64)]);
+  return pts;
+}
+
+function beat(p: number) {
+  const bump = (a: number, b: number, h: number) => (p > a && p < b ? h * Math.sin(((p - a) / (b - a)) * Math.PI) : 0);
+  const peak = (a: number, b: number, h: number) => (p > a && p < b ? h * (1 - Math.abs(((p - a) / (b - a)) * 2 - 1)) : 0);
+  return bump(0.3, 0.38, -9) + peak(0.46, 0.5, 12) + peak(0.5, 0.56, -78) + peak(0.56, 0.61, 28) + bump(0.7, 0.82, -15);
+}
+
+function buildPulse() {
+  const pts: [number, number][] = [];
+  const n = 720;
+  const beats = 8;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    pts.push([xAt(t), climb(t) + beat((t * beats) % 1)]);
+  }
+  return pts;
+}
+
+const pathOf = (pts: [number, number][]) => pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
 
 function lengths(pts: [number, number][]) {
   const cum = [0];
@@ -58,9 +88,19 @@ export function NiftyRocket({
   hold: () => [number, number];
 }) {
   const reduce = useReducedMotion();
+  const { mode } = useMode();
   const pts = useMemo(buildPoints, []);
   const cum = useMemo(() => lengths(pts), [pts]);
-  const d = useMemo(() => pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" "), [pts]);
+  const d = useMemo(() => pathOf(pts), [pts]);
+  // Health: the rider follows the smooth climb while the drawn line beats.
+  const smoothPts = useMemo(buildSmooth, []);
+  const smoothCum = useMemo(() => lengths(smoothPts), [smoothPts]);
+  const pulse = useMemo(buildPulse, []);
+  const pd = useMemo(() => pathOf(pulse), [pulse]);
+  const health = useMotionValue(mode === "wealth" ? 0 : 1);
+  useEffect(() => {
+    health.set(mode === "wealth" ? 0 : 1);
+  }, [mode, health]);
   const box = useRef({ w: 1440, h: 900 });
   const ref = useRef<HTMLDivElement>(null);
 
@@ -90,8 +130,10 @@ export function NiftyRocket({
   const revealOut = useTransform(g, (v) => `${(v - 1) * 100}%`);
   const revealIn = useTransform(g, (v) => `${(1 - v) * 100}%`);
 
-  const pos = useTransform([g, exit] as MotionValue<number>[], ([gv, ev]: number[]) => {
-    const a = at(pts, cum, gv);
+  const pos = useTransform([g, exit, health] as MotionValue<number>[], ([gv, ev, hv]: number[]) => {
+    const P = hv ? smoothPts : pts;
+    const C = hv ? smoothCum : cum;
+    const a = at(P, C, gv);
     const e = ev * ev;
     const x = a.x + (EXIT[0] - a.x) * e;
     const y = a.y + (EXIT[1] - a.y) * e;
@@ -99,8 +141,8 @@ export function NiftyRocket({
     const sx = box.current.w / W;
     const sy = box.current.h / H;
     // Heading from a wider window of the line, so small wiggles do not spin the rocket.
-    const back = at(pts, cum, gv - 0.06);
-    const fwd = at(pts, cum, gv + 0.06);
+    const back = at(P, C, gv - 0.06);
+    const fwd = at(P, C, gv + 0.06);
     const lx = (fwd.x - back.x) * (1 - e) + (EXIT[0] - a.x) * e;
     const ly = (fwd.y - back.y) * (1 - e) + (EXIT[1] - a.y) * e;
     const hx = lx * sx;
@@ -114,6 +156,7 @@ export function NiftyRocket({
   const top = useTransform(pos, (p) => (p.y / H) * box.current.h);
   const rotate = useTransform(pos, (p) => p.ang);
   const price = useTransform(g, (v) => fmt(START + (END - START) * Math.pow(v, 1.2)));
+  const day = useTransform(g, (v) => `Day ${Math.max(1, Math.round(1 + 364 * Math.pow(v, 1.2)))}`);
   const tagOpacity = useTransform(exit, [0, 0.4], [1, 0]);
 
   return (
@@ -128,24 +171,35 @@ export function NiftyRocket({
         {[150, 270, 390, 510].map((y) => (
           <line key={y} x1="0" x2={W} y1={y} y2={y} className="nifty__grid" />
         ))}
-        <path d={d} className="nifty__ghost" />
+        <path d={d} className="nifty__ghost only-wealth" />
+        <path d={pd} className="nifty__ghost only-health" />
       </svg>
       <motion.div className="reveal" style={{ x: revealOut }}>
         <motion.div className="reveal__in" style={{ x: revealIn }}>
           <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
-            <path d={`${d} L${pts[pts.length - 1][0]} ${H} L${pts[0][0]} ${H} Z`} fill="url(#niftyFill)" />
-            <path d={d} className="nifty__line" />
+            <g className="only-wealth">
+              <path d={`${d} L${pts[pts.length - 1][0]} ${H} L${pts[0][0]} ${H} Z`} fill="url(#niftyFill)" />
+              <path d={d} className="nifty__line" />
+            </g>
+            <g className="only-health">
+              <path d={`${pd} L${pulse[pulse.length - 1][0]} ${H} L${pulse[0][0]} ${H} Z`} fill="url(#niftyFill)" />
+              <path d={pd} className="nifty__line" />
+            </g>
           </svg>
         </motion.div>
       </motion.div>
 
       <span className="nifty__label" style={{ left: `${(pts[0][0] / W) * 100}%`, top: `${(pts[0][1] / H) * 100}%` }}>
-        NIFTY 50
+        <span className="only-wealth">NIFTY 50</span>
+        <span className="only-health">Daily pulse</span>
       </span>
 
       <RocketAnchor id="hero-graph" className="nifty__rocket" style={{ x: left, y: top, rotate }} rotate={() => rotate.get()} hold={hold} flame />
-      <motion.span className="nifty__price" style={{ x: left, y: top, opacity: tagOpacity }}>
+      <motion.span className="nifty__price only-wealth" style={{ x: left, y: top, opacity: tagOpacity }}>
         {price}
+      </motion.span>
+      <motion.span className="nifty__price nifty__price--day only-health" style={{ x: left, y: top, opacity: tagOpacity }}>
+        {day}
       </motion.span>
     </div>
   );

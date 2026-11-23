@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { PARTS, OFFSETS, EXPLODED_BOX, type Part } from "@/components/Rocket";
+import { PARTS, OFFSETS, EXPLODED_BOX, heartPoints, HEART_CUTS, HEART_TONES, type Part, type Kind } from "@/components/Rocket";
 
 /*
   The story rocket in 3D. Built in the same units as the flat drawing (x 0 to 200,
@@ -97,6 +97,41 @@ function flameTexture() {
   return t;
 }
 
+/* Keeps the part of a closed outline between two heights (drawing y, down), as a closed outline. */
+function clipBand(pts: [number, number][], top: number, bottom: number) {
+  const cut = (poly: [number, number][], inside: (p: [number, number]) => boolean, at: number) => {
+    const out: [number, number][] = [];
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i];
+      const b = poly[(i + 1) % poly.length];
+      const ai = inside(a);
+      const bi = inside(b);
+      if (ai) out.push(a);
+      if (ai !== bi) {
+        const k = (at - a[1]) / (b[1] - a[1]);
+        out.push([a[0] + (b[0] - a[0]) * k, at]);
+      }
+    }
+    return out;
+  };
+  return cut(cut(pts, (p) => p[1] >= top, top), (p) => p[1] <= bottom, bottom);
+}
+
+/* Soft round glow under the heart. */
+function glowTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d")!;
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, "rgba(34,163,181,0.85)");
+  grad.addColorStop(1, "rgba(34,163,181,0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 /* A cylinder between two drawing y values, standing on the centre line. */
 function band(top: number, bottom: number, rTop: number, rBottom: number, mat: THREE.Material, seg = 64) {
   const h = bottom - top;
@@ -161,20 +196,29 @@ export function createRocket3D(canvas: HTMLCanvasElement, opts: { reduce: boolea
   // A three-quarter look from slightly above, so the body reads as round.
   root.rotation.x = 0.16;
 
-  const parts = new Map<Part, THREE.Group>();
-  const partMats = new Map<Part, THREE.Material[]>();
+  // Two models in the same slots: the rocket for Wealth, the heart for Health.
+  type Kit = { group: THREE.Group; parts: Map<Part, THREE.Group>; mats: Map<Part, THREE.Material[]> };
+  const makeKit = (): Kit => {
+    const group = new THREE.Group();
+    spin.add(group);
+    return { group, parts: new Map(), mats: new Map() };
+  };
+  const kits: Record<Kind, Kit> = { rocket: makeKit(), heart: makeKit() };
+  let kit = kits.rocket;
+  const parts = kits.rocket.parts;
+  const partMats = kits.rocket.mats;
   const add = (part: Part, ...meshes: THREE.Object3D[]) => {
     const g = new THREE.Group();
     meshes.forEach((m) => g.add(m));
-    spin.add(g);
-    parts.set(part, g);
+    kit.group.add(g);
+    kit.parts.set(part, g);
     const mats: THREE.Material[] = [];
     g.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh) mats.push(...(Array.isArray(mesh.material) ? mesh.material : [mesh.material]));
     });
     mats.forEach((m) => (m.transparent = true));
-    partMats.set(part, mats);
+    kit.mats.set(part, mats);
   };
 
   // Nose: an ogive from the body's edge to a point, with an accent tip.
@@ -290,10 +334,48 @@ export function createRocket3D(canvas: HTMLCanvasElement, opts: { reduce: boolea
   inner.position.y = Y(490 + 45);
   const flameGroup = new THREE.Group();
   flameGroup.add(flame, inner);
-  spin.add(flameGroup);
+  kits.rocket.group.add(flameGroup);
+
+  // ---------- The heart, for Health: six solid layers cut across it ----------
+  kit = kits.heart;
+  {
+    const outline = heartPoints(240);
+    PARTS.forEach((part, i) => {
+      const band = clipBand(outline, HEART_CUTS[i], HEART_CUTS[i + 1]);
+      const shape = new THREE.Shape(band.map(([x, y]) => new THREE.Vector2(x - 100, Y(y))));
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth: 44,
+        bevelEnabled: true,
+        bevelThickness: 12,
+        bevelSize: 5,
+        bevelOffset: -5,
+        bevelSegments: 5,
+      });
+      geo.translate(0, 0, -22);
+      const mat = new THREE.MeshPhysicalMaterial({ color: HEART_TONES[i], roughness: 0.32, metalness: 0.05, clearcoat: 0.7, clearcoatRoughness: 0.2 });
+      add(part, new THREE.Mesh(geo, mat));
+    });
+  }
+
+  // A soft glow under the heart in place of the flame.
+  const glowMat = new THREE.MeshBasicMaterial({ map: glowTexture(), transparent: true, depthWrite: false });
+  const glow = new THREE.Mesh(new THREE.CircleGeometry(1, 48), glowMat);
+  glow.rotation.x = -Math.PI / 2;
+  glow.position.y = Y(436);
+  glow.scale.set(120, 120, 1);
+  kits.heart.group.add(glow);
+
+  // Which model shows follows the side; switching shrinks one away and grows the other in.
+  const kindNow = (): Kind => (document.documentElement.dataset.mode === "wealth" ? "rocket" : "heart");
+  let want: Kind = kindNow();
+  let shown: Kind = want;
+  let grow = 1;
+  kits.rocket.group.visible = shown === "rocket";
+  kits.heart.group.visible = shown === "heart";
 
   // Follow the Health and Wealth colour when the side changes.
   const mo = new MutationObserver(() => {
+    want = kindNow();
     accent = accentColour();
     accentMats.forEach((m) => m.color.copy(accent));
     const old = payloadMat.map;
@@ -301,6 +383,7 @@ export function createRocket3D(canvas: HTMLCanvasElement, opts: { reduce: boolea
     payloadMat.needsUpdate = true;
     old?.dispose();
     dirty = true;
+    kick();
   });
   mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode"] });
 
@@ -316,11 +399,13 @@ export function createRocket3D(canvas: HTMLCanvasElement, opts: { reduce: boolea
   let lastDraw = 0;
 
   const apply = () => {
-    PARTS.forEach((part) => {
-      parts.get(part)!.position.y = -OFFSETS[part] * explode;
-      const dim = active !== null && PARTS[active] !== part;
-      partMats.get(part)!.forEach((m) => (m.opacity = dim ? 0.4 : 1));
-    });
+    for (const k of Object.values(kits)) {
+      PARTS.forEach((part) => {
+        k.parts.get(part)!.position.y = -OFFSETS[part] * explode;
+        const dim = active !== null && PARTS[active] !== part;
+        k.mats.get(part)!.forEach((m) => (m.opacity = dim ? 0.4 : 1));
+      });
+    }
     fins.forEach((f) => (f.position.x = R - 2 + 34 * explode));
   };
 
@@ -331,7 +416,9 @@ export function createRocket3D(canvas: HTMLCanvasElement, opts: { reduce: boolea
     if (!visible || document.hidden) return;
 
     // Turn slowly on its own axis; faster in flight. Still under reduced motion.
-    if (!opts.reduce) spin.rotation.y += dt * (flying ? 0.9 : 0.35);
+    // The rocket turns on its axis; the heart sways side to side so it always reads as a heart.
+    if (shown === "heart") spin.rotation.y = opts.reduce ? 0.3 : Math.sin(now / 1500) * 0.5;
+    else if (!opts.reduce) spin.rotation.y += dt * (flying ? 0.9 : 0.35);
     else spin.rotation.y = 0.5;
 
     // Flame: full in flight, a low idle glow on the pad, gone while the rocket is apart.
@@ -342,9 +429,37 @@ export function createRocket3D(canvas: HTMLCanvasElement, opts: { reduce: boolea
     flameMat.opacity = flameLevel;
     flameGroup.scale.set(1, flicker * (0.7 + 0.3 * flameLevel), 1);
     flameGroup.position.y = -OFFSETS.engine * explode;
+    glow.visible = flameLevel > 0.02;
+    glowMat.opacity = Math.min(1, flameLevel * 1.1);
+    glow.position.y = Y(436) - OFFSETS.engine * explode;
+
+    // Swap between the rocket and the heart.
+    let swapping = false;
+    if (want !== shown || grow < 1) {
+      swapping = true;
+      if (opts.reduce) {
+        shown = want;
+        grow = 1;
+      } else if (want !== shown) {
+        grow -= dt * 6;
+        if (grow <= 0) {
+          grow = 0;
+          shown = want;
+        }
+      } else {
+        grow = Math.min(1, grow + dt * 4);
+      }
+      kits.rocket.group.visible = shown === "rocket";
+      kits.heart.group.visible = shown === "heart";
+    }
+    // A soft double beat, like a pulse, about once a second.
+    const ph = (now / 1050) % 1;
+    const thump = Math.exp(-Math.pow((ph - 0.1) / 0.05, 2)) + 0.6 * Math.exp(-Math.pow((ph - 0.3) / 0.05, 2));
+    const beatScale = shown === "heart" && !opts.reduce ? 1 + 0.035 * thump : 1;
+    kits[shown].group.scale.setScalar(Math.max(0.001, (1 - Math.pow(1 - grow, 3)) * beatScale));
 
     // At rest the slow turn is drawn at about 30 frames a second, leaving the rest for scrolling.
-    const idle = !flying && !dirty;
+    const idle = !flying && !dirty && !swapping;
     if (idle && now - lastDraw < 32) {
       raf = requestAnimationFrame(loop);
       return;
@@ -355,7 +470,7 @@ export function createRocket3D(canvas: HTMLCanvasElement, opts: { reduce: boolea
       dirty = false;
     }
     renderer.render(scene, camera);
-    if (!opts.reduce || flameLevel > 0.02) raf = requestAnimationFrame(loop);
+    if (!opts.reduce || flameLevel > 0.02 || swapping) raf = requestAnimationFrame(loop);
   };
   const kick = () => {
     if (!raf) {

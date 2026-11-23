@@ -341,23 +341,77 @@ button {
   transform: scaleX(1);
 }
 
-/* Health and Wealth carry a square of their own colour. */
-.nav__tile[data-side]::before {
-  content: "";
-  width: calc(6px * var(--k));
-  height: calc(6px * var(--k));
+/* Health or Wealth toggle: each side in its own colour, the chosen one filled. */
+.navside {
+  display: inline-flex;
+  gap: 2px;
+  padding: calc(4px * var(--k));
+  background: rgba(255, 255, 255, 0.88);
+  transition: background-color 0.4s;
 }
 
-.nav__tile[data-side="health"]::before {
-  background: #1c8696;
+.nav.is-dark .navside {
+  background: rgba(20, 26, 34, 0.6);
 }
 
-.nav__tile[data-side="wealth"]::before {
-  background: #22540e;
+.navside__btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: calc(7px * var(--k));
+  height: calc(36px * var(--k));
+  padding: 0 calc(14px * var(--k));
+  font-size: var(--t-label);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: inherit;
+  cursor: pointer;
+  transition: color 0.3s, background-color 0.25s, transform 0.2s;
 }
 
-.nav.is-dark .nav__tile[data-side="wealth"]::before {
-  background: #5fa83a;
+.navside__btn > :not(.navside__pill) {
+  position: relative;
+  z-index: 1;
+}
+
+.navside__btn svg {
+  color: var(--opt);
+  transition: color 0.3s;
+}
+
+.nav.is-dark .navside__btn:not(.is-on) svg {
+  color: color-mix(in srgb, var(--opt) 40%, #ffffff);
+}
+
+.navside__btn.is-on,
+.navside__btn.is-on svg {
+  color: #ffffff;
+}
+
+.navside__pill {
+  position: absolute;
+  inset: 0;
+  background: var(--opt);
+}
+
+.navside__btn:not(.is-on):hover {
+  background: color-mix(in srgb, var(--opt) 14%, transparent);
+}
+
+.navside__btn:active {
+  transform: scale(0.97);
+}
+
+.navside__btn:focus-visible {
+  outline: 2px solid var(--opt);
+  outline-offset: 2px;
+}
+
+/* Content that belongs to one side only. */
+[data-mode="wealth"] .only-health,
+[data-mode="health"] .only-wealth {
+  display: none !important;
 }
 
 .nav__cta {
@@ -2060,6 +2114,28 @@ button {
 
   .nav__burger {
     display: inline-flex;
+  }
+
+  .navside {
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 560px) {
+  .navside__btn {
+    padding: 0 calc(10px * var(--k));
+    gap: calc(5px * var(--k));
+    letter-spacing: 0.04em;
+  }
+}
+
+@media (max-width: 380px) {
+  .navside__btn .navside__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 

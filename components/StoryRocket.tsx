@@ -4,7 +4,8 @@ import type { Rocket3D } from "@/lib/rocket3d";
 
 import { useEffect, useRef, useState } from "react";
 import { cancelFrame, frame, motion, motionValue, useMotionValueEvent, type MotionStyle } from "framer-motion";
-import { Rocket, EXPLODED_BOX } from "./Rocket";
+import { Rocket, EXPLODED_BOX, kindOf } from "./Rocket";
+import { useMode } from "./ModeProvider";
 
 /*
   One rocket for the whole site.
@@ -90,6 +91,14 @@ export function StoryRocket() {
   const explode = useRef(motionValue(0)).current;
   const [active, setActive] = useState<number | null>(null);
   useMotionValueEvent(rocketActive, "change", (v) => setActive(v));
+  const kind = kindOf(useMode().mode);
+  // The heart stays nearly upright; the rocket leans fully into its turns.
+  const lean = useRef(1);
+  lean.current = kind === "heart" ? 0.12 : 1;
+  // Wake the flight loop so a new lean shows without waiting for a scroll.
+  useEffect(() => {
+    window.dispatchEvent(new Event("scroll"));
+  }, [kind]);
 
   /*
     The 3D rocket loads after the page is up. Until it is ready, or if the device has no
@@ -236,7 +245,7 @@ export function StoryRocket() {
 
       out.show = true;
       out.width = `${BASE}px`;
-      out.tf = `translate3d(${(cur.x - BASE / 2).toFixed(1)}px, ${(cur.y - (BASE * RATIO) / 2).toFixed(1)}px, 0) rotate(${cur.r.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+      out.tf = `translate3d(${(cur.x - BASE / 2).toFixed(1)}px, ${(cur.y - (BASE * RATIO) / 2).toFixed(1)}px, 0) rotate(${(cur.r * lean.current).toFixed(2)}deg) scale(${scale.toFixed(4)})`;
       out.fly = inFlight || a.flame || b.flame;
       out.ex = lerp(a.e, b.e, e);
       // Whether any of the rocket is on screen, so the 3D view can stop drawing when it is not.
@@ -320,7 +329,7 @@ export function StoryRocket() {
   return (
     <div className="story" aria-hidden>
       <div className="story__rocket" ref={wrap}>
-        <Rocket explode={explode} active={active} exploded />
+        <Rocket kind={kind} explode={explode} active={active} exploded />
         <canvas ref={canvas} className="story__gl" />
       </div>
     </div>

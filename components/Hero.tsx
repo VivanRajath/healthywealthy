@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from "framer-motion";
-import { ArrowRight, ArrowUpRight, Video, ChartCandlestick, CalendarCheck } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Video, ChartCandlestick, CalendarCheck, Sunrise } from "lucide-react";
 import { ease } from "./Motion";
 import { SButton } from "./SButton";
 import { NiftyRocket } from "./NiftyRocket";
@@ -31,20 +31,25 @@ function useIsMobile() {
 /* What is on today, beside the card: the next session, the market and this month's challenge. */
 function Today() {
   const { indices, live, open } = useMarket();
-  const { setMode } = useMode();
+  const { mode, setMode } = useMode();
   const nifty = indices[0];
   const c = pct(nifty);
-  const tiles = [
+  // Health shows today's class where Wealth shows the market.
+  const middle =
+    mode === "health"
+      ? { icon: Sunrise, label: "Today's class", value: "Sunrise flow", line: "45 minutes, all levels", href: "#classes" }
+      : {
+          icon: ChartCandlestick,
+          label: live ? (open ? "NIFTY 50, live" : "NIFTY 50, at close") : "NIFTY 50",
+          value: fmt(nifty.price),
+          line: `${c >= 0 ? "+" : ""}${c.toFixed(2)}% today`,
+          href: "#markets",
+          tone: c >= 0 ? "is-up" : "is-down",
+          mono: true,
+        };
+  const tiles: { icon: typeof Video; label: string; value: string; line: string; href: string; mode?: "health"; tone?: string; mono?: boolean }[] = [
     { icon: Video, label: "Next session", value: "6:30 am", line: "Live on Google Meet", href: "#classes", mode: "health" as const },
-    {
-      icon: ChartCandlestick,
-      label: live ? (open ? "NIFTY 50, live" : "NIFTY 50, at close") : "NIFTY 50",
-      value: fmt(nifty.price),
-      line: `${c >= 0 ? "+" : ""}${c.toFixed(2)}% today`,
-      href: "#markets",
-      tone: c >= 0 ? "is-up" : "is-down",
-      mono: true,
-    },
+    middle,
     { icon: CalendarCheck, label: "December challenge", value: "Core and posture", line: "Starts 1 December", href: "#challenge" },
   ];
   return (
@@ -147,16 +152,30 @@ export function Hero() {
         <motion.div className="hero__frame">
           <motion.div className="hero__frame-in">
           <motion.div className="hero__media" style={{ y: imgY }}>
-            <motion.img
-              src={img("1506905925346-21bda4d32df4")}
-              srcSet={srcset(img("1506905925346-21bda4d32df4"))}
-              sizes="100vw"
-              decoding="async"
-              alt="Mountain peaks rising above a sea of clouds at dawn"
+            {/* One photo per side; the page's side decides which shows, before anything loads. */}
+            <motion.div
+              className="hero__photo"
               initial={reduce ? false : { opacity: 0, scale: 1.08 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 1.8, ease }}
-            />
+            >
+              <img
+                className="hero__img hero__img--health"
+                src={img("1447452001602-7090c7ab2db3")}
+                srcSet={srcset(img("1447452001602-7090c7ab2db3"))}
+                sizes="100vw"
+                decoding="async"
+                alt="A person holding a tree pose on a ridge, against the morning sun"
+              />
+              <img
+                className="hero__img hero__img--wealth"
+                src={img("1506905925346-21bda4d32df4")}
+                srcSet={srcset(img("1506905925346-21bda4d32df4"))}
+                sizes="100vw"
+                decoding="async"
+                alt="Mountain peaks rising above a sea of clouds at dawn"
+              />
+            </motion.div>
           </motion.div>
           <div className="hero__shade" />
           <motion.div className="hero__tint" style={{ opacity: scrim }} />

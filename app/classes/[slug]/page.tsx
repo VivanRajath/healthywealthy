@@ -26,7 +26,7 @@ export default async function ClassRoute({ params }: Props) {
   if (!getClass(slug)) notFound();
   return (
     <>
-      <Nav ticker={false} />
+      <Nav ticker={false} sides={false} />
       <main>
         <ClassPage slug={slug} />
       </main>

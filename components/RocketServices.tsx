@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, useMotionValue, useMotionValueEvent, useTransform, type MotionValue } from "framer-motion";
 import { Target, Video, Copy, KeyRound, Flame, Users, Check } from "lucide-react";
-import { PARTS, OFFSETS, CENTERS, EXPLODED_BOX, type Part } from "./Rocket";
+import { PARTS, OFFSETS, CENTERS_BY, EXPLODED_BOX, kindOf, type Part, type Kind } from "./Rocket";
+import { useMode } from "./ModeProvider";
 import { RocketAnchor, rocketActive } from "./StoryRocket";
 import { SButton } from "./SButton";
 import { SplitHeading } from "./Motion";
@@ -11,10 +12,9 @@ import { ScrollTrigger, useGSAP } from "@/lib/gsap";
 import { smooth } from "@/lib/smooth";
 import { riskLine } from "@/lib/content";
 
-const services: { part: Part; name: string; icon: typeof Target; title: string; text: string; points: string[]; risk?: boolean }[] = [
+const services: { part: Part; icon: typeof Target; title: string; text: string; points: string[]; risk?: boolean }[] = [
   {
     part: "nose",
-    name: "Nose cone",
     icon: Target,
     title: "The 1% habit",
     text: "Be 1% better than yesterday. No crash plans.",
@@ -22,7 +22,6 @@ const services: { part: Part; name: string; icon: typeof Target; title: string; 
   },
   {
     part: "capsule",
-    name: "Crew capsule",
     icon: Video,
     title: "Live morning sessions",
     text: "Free yoga and exercise on Google Meet, every morning.",
@@ -30,7 +29,6 @@ const services: { part: Part; name: string; icon: typeof Target; title: string; 
   },
   {
     part: "payload",
-    name: "Payload",
     icon: Copy,
     title: "Copy-trading",
     text: "Link your account. Master trades copy into it automatically.",
@@ -39,7 +37,6 @@ const services: { part: Part; name: string; icon: typeof Target; title: string; 
   },
   {
     part: "tank",
-    name: "Fuel tank",
     icon: KeyRound,
     title: "You stay in control",
     text: "Your money stays in your own account.",
@@ -47,7 +44,6 @@ const services: { part: Part; name: string; icon: typeof Target; title: string; 
   },
   {
     part: "fins",
-    name: "Fins",
     icon: Flame,
     title: "The 30 day challenge",
     text: "A monthly theme, daily streaks and a leaderboard.",
@@ -55,7 +51,6 @@ const services: { part: Part; name: string; icon: typeof Target; title: string; 
   },
   {
     part: "engine",
-    name: "Engine",
     icon: Users,
     title: "The community",
     text: "Hundreds of members, every morning, together.",
@@ -64,11 +59,22 @@ const services: { part: Part; name: string; icon: typeof Target; title: string; 
 ];
 
 
+/* What each slot is called on each side: rocket parts for Wealth, heart layers for Health. */
+const NAMES: Record<Kind, Record<Part, string>> = {
+  rocket: { nose: "Nose cone", capsule: "Crew capsule", payload: "Payload", tank: "Fuel tank", fins: "Fins", engine: "Engine" },
+  heart: { nose: "Mindset", capsule: "Movement", payload: "Growth", tank: "Balance", fins: "Rhythm", engine: "Together" },
+};
+const WORDS: Record<Kind, { label: string; group: string; cta: string }> = {
+  rocket: { label: "Inside the rocket", group: "The rocket", cta: "Board the rocket" },
+  heart: { label: "Inside the heart", group: "The heart", cta: "Start today" },
+};
+
 const num = (i: number) => String(i + 1).padStart(2, "0");
 
-function Label({ i, explode, active, onPick }: { i: number; explode: MotionValue<number>; active: number; onPick: (i: number) => void }) {
+function Label({ i, kind, explode, active, onPick }: { i: number; kind: Kind; explode: MotionValue<number>; active: number; onPick: (i: number) => void }) {
   const part = PARTS[i];
-  const top = useTransform(explode, (e) => `${((CENTERS[part] + OFFSETS[part] * e - EXPLODED_BOX.y) / EXPLODED_BOX.h) * 100}%`);
+  const center = CENTERS_BY[kind][part];
+  const top = useTransform(explode, (e) => `${((center + OFFSETS[part] * e - EXPLODED_BOX.y) / EXPLODED_BOX.h) * 100}%`);
   const opacity = useTransform(explode, [0.5, 1], [0, 1]);
   return (
     <motion.button
@@ -93,6 +99,9 @@ function Label({ i, explode, active, onPick }: { i: number; explode: MotionValue
 export function RocketServices() {
   const body = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
+  const kind = kindOf(useMode().mode);
+  const words = WORDS[kind];
+  const name = (part: Part) => NAMES[kind][part];
 
   // How far through the parts we are: opens the rocket at the start, closes it at the end.
   const p = useMotionValue(0);
@@ -150,7 +159,7 @@ export function RocketServices() {
       <div className="rs__intro">
         <span className="rs__label">
           <span className="marker" />
-          Inside the rocket
+          {words.label}
         </span>
         <SplitHeading text="Six parts, one daily habit." className="rs__heading" />
       </div>
@@ -159,10 +168,10 @@ export function RocketServices() {
         {/* Sticky index of the parts. */}
         <aside className="rs__left">
           <nav className="rs__index" aria-label="Rocket parts">
-            <span className="rs__group">The rocket</span>
+            <span className="rs__group">{words.group}</span>
             {services.map((sv, i) => (
               <button key={sv.part} className={i === active ? "is-active" : ""} onClick={() => pick(i)}>
-                <span>{sv.name}</span>
+                <span>{name(sv.part)}</span>
                 <span>{num(i)}</span>
               </button>
             ))}
@@ -181,14 +190,14 @@ export function RocketServices() {
             <span className="corner corner--br" />
             <RocketAnchor id="services" className="rs__rocket" hold={servicesHold} explode={() => explode.get()}>
               {services.map((_, i) => (
-                <Label key={i} i={i} explode={explode} active={active} onPick={pick} />
+                <Label key={i} i={i} kind={kind} explode={explode} active={active} onPick={pick} />
               ))}
             </RocketAnchor>
             <span className="rs__meta">
               <span>
                 {num(active)} / {num(services.length - 1)}
               </span>
-              {services[active].name}
+              {name(services[active].part)}
             </span>
           </div>
         </div>
@@ -203,7 +212,7 @@ export function RocketServices() {
                   <div>
                     <span className="rpart__num">{num(i)}</span>
                     <h3 className="rpart__title">{sv.title}</h3>
-                    <p className="rpart__tag">{sv.name}</p>
+                    <p className="rpart__tag">{name(sv.part)}</p>
                   </div>
                   <span className="rpart__icon" aria-hidden>
                     <Icon size={22} strokeWidth={1.5} />
@@ -222,7 +231,7 @@ export function RocketServices() {
                   {sv.risk && <p className="rpart__risk">{riskLine}</p>}
                   {i === services.length - 1 && (
                     <SButton href="#enquiry" variant="dark">
-                      Board the rocket
+                      {words.cta}
                     </SButton>
                   )}
                 </div>
