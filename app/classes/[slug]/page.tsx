@@ -27,7 +27,8 @@ export default async function ClassRoute({ params }: Props) {
   return (
     <>
       <Nav ticker={false} sides={false} />
-      <main>
+      {/* Classes are the Health side, so the page keeps the sunrise colours whichever side was chosen. */}
+      <main id="main" data-mode="health">
         <ClassPage slug={slug} />
       </main>
       <Footer />

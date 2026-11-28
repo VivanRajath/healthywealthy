@@ -1,5 +1,18 @@
 # 1% Daily Healthy Wealthy
 
+## Branch `second-design`
+
+This branch carries the second design the client approved (the original single-file mock is in `design-reference/`), merged with the first design's content and features. `main` keeps the first design untouched.
+
+- Look: dark editorial, Instrument Serif and Instrument Sans, JetBrains Mono for numbers. Health is the sunrise orange `#ff8f52`, Wealth is mint `#58e0a4`. Tokens live in `app/globals.css`.
+- From the new design: particle intro that asks Health or Wealth (`Intro.tsx`), particle hero that forms the yoga figure or the 1% curve (`Hero.tsx`), pinned 1% chart (`OnePercent.tsx`), folding phone (`FoldPhone.tsx`), session countdown, closing dot field, big 1% footer word. Styles in `app/site.css`.
+- Kept from the first design: the site-wide Health or Wealth switch (the intro choice sets it), live NSE and BSE ticker and terminal, the rocket or heart opening part by part, class pages and booking, leaderboard month and all time, multi-select enquiry form, full FAQ and footer risk disclosure. Restyled in `app/dark.css`.
+- Compliance: the 1% chart is labelled as habit arithmetic, not a return forecast; the phone's example account shows no profit figure.
+
+The notes below describe the first design and still apply to the kept parts.
+
+---
+
 Next.js 16 static site for Cloudflare Pages. Health side uses teal `#1c8696`, Wealth side uses green `#22540e`. Fonts: Fraunces (headings) and Manrope (body).
 
 ## Run locally

@@ -2,20 +2,19 @@
 
 import { useCallback, useRef, useState } from "react";
 import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Clock, CalendarDays, MapPin, Gauge, Dumbbell, Users, Check, Info } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Clock, CalendarDays, MapPin, Gauge, Dumbbell, Users, Check, Info } from "lucide-react";
 import { classes, getClass } from "@/lib/classes";
 import { srcset } from "@/lib/content";
 import { ParallaxImage, Reveal, SplitHeading, ease } from "./Motion";
 import { BookModal } from "./BookModal";
+import { Orb } from "./SButton";
 import { useMode } from "./ModeProvider";
 
-function BookButton({ onClick, variant = "light", label = "Book now" }: { onClick: () => void; variant?: "light" | "dark"; label?: string }) {
+function BookButton({ onClick, label = "Book now" }: { onClick: () => void; variant?: "light" | "dark"; label?: string }) {
   return (
-    <button className={`sbtn sbtn--${variant}`} onClick={onClick}>
-      <span className="sbtn__label">{label}</span>
-      <span className="sbtn__arrow" aria-hidden>
-        <ArrowRight size={18} strokeWidth={1.8} />
-      </span>
+    <button className="btn btn--orb" onClick={onClick}>
+      {label}
+      <Orb />
     </button>
   );
 }

@@ -5,8 +5,8 @@ import { Star, Info, ShieldCheck, ChartCandlestick, Link2, Wallet, KeyRound, Per
 import { useMarket } from "./MarketProvider";
 import { Tick, Change } from "./TickerTape";
 import { Reveal } from "./Motion";
-import { SButton } from "./SButton";
-import { riskLine } from "@/lib/content";
+import { SButton, Orb } from "./SButton";
+import { content, riskLine } from "@/lib/content";
 import { fmt, makeCandles, axisLabels, timeframes, initialStocks, initialIndices, type Timeframe, type Quote, type Candle, type LiveCandle } from "@/lib/market";
 
 /* History is anchored to the opening quote so live ticks continue it smoothly. */
@@ -277,7 +277,7 @@ function CopyPanel() {
         </ul>
       </div>
 
-      <SButton href="#enquiry" variant="light" className="copy__cta">
+      <SButton href="#join" variant="light" className="copy__cta btn--mint btn--full">
         Link your account
       </SButton>
     </div>
@@ -292,18 +292,22 @@ export function Markets() {
   const [watch, setWatch] = useState<string[]>(["RELIANCE", "GOLDBEES"]);
   const q = stocks.find((s) => s.sym === sym)!;
 
+  const steps = content.wealth.pillars;
+
   return (
-    <section className="markets" id="markets">
-      <span className="ghost" data-speed="0.35" aria-hidden>
-        {"NSE"}
-      </span>
+    <section className="section section--wealth" id="wealth">
+      <div className="wrap">
       <div className="markets__head">
-        <Reveal>
-          <span className="marker" />
-          <h2 className="h2">Watch the master account, trade by trade.</h2>
-        </Reveal>
+        <div>
+          <p className="eyebrow eyebrow--mint">Wealth, copy-trading</p>
+          <h2 className="h2">
+            Watch the master account,
+            <br />
+            <span className="muted">trade by trade.</span>
+          </h2>
+        </div>
         <Reveal delay={0.1} className="markets__intro">
-          <p className="lead">Live NSE and BSE prices, right here.</p>
+          <p className="body">{content.wealth.bannerTitle} {content.wealth.bannerText}</p>
           <span className={`status${live && !open ? " is-closed" : ""}`}>
             <span className="pulse" aria-hidden />
             {!live ? "Connecting to NSE and BSE" : open ? "Market open, closes 3:30 pm" : "Market closed, last prices"}
@@ -311,7 +315,49 @@ export function Markets() {
         </Reveal>
       </div>
 
-      <div className="indices">
+      {/* How it works, in four steps, with the fees beside them. */}
+      <div className="wsteps">
+        <ol className="steps">
+          {steps.map((s, i) => {
+            const Icon = s.icon;
+            return (
+              <li className="step" key={s.title}>
+                <span className="step__n">{i + 1}</span>
+                <div>
+                  <h3>
+                    {s.title}
+                    <Icon size={16} strokeWidth={1.8} aria-hidden />
+                  </h3>
+                  <p>
+                    {s.line} {s.detail}
+                  </p>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+        <div className="wsteps__side">
+          <dl className="fees">
+            <div>
+              <dt>Joining fee</dt>
+              <dd>₹0</dd>
+            </div>
+            <div>
+              <dt>Profit share</dt>
+              <dd>50%</dd>
+            </div>
+            <div>
+              <dt>Other fees</dt>
+              <dd>None</dd>
+            </div>
+          </dl>
+          <a className="btn btn--orb btn--mint" href="#join">
+            Link your account <Orb />
+          </a>
+        </div>
+      </div>
+
+      <div className="indices" id="markets">
         {indices.map((ix) => (
           <div key={ix.sym} className="indices__item">
             <span className="indices__name">{ix.sym}</span>
@@ -431,6 +477,7 @@ export function Markets() {
           <Info size={16} aria-hidden />
           {live ? "Live prices from NSE and BSE, may be delayed." : "Sample prices shown while live data loads."} Master account trades shown are examples. {riskLine}
         </p>
+      </div>
       </div>
     </section>
   );

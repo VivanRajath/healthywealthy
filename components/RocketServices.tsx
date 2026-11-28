@@ -230,7 +230,7 @@ export function RocketServices() {
                   </ul>
                   {sv.risk && <p className="rpart__risk">{riskLine}</p>}
                   {i === services.length - 1 && (
-                    <SButton href="#enquiry" variant="dark">
+                    <SButton href="#join" variant="dark">
                       {words.cta}
                     </SButton>
                   )}

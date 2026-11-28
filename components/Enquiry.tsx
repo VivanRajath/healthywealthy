@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, ArrowUpRight, CircleCheck, Mail, MessageCircle, Phone, Camera, Play, Briefcase, AtSign } from "lucide-react";
-import { ParallaxImage, Reveal, ease } from "./Motion";
-import { img } from "@/lib/content";
+import { ArrowUpRight, CircleCheck, Mail, MessageCircle, Phone, Camera, Play, Briefcase, AtSign } from "lucide-react";
+import { ease } from "./Motion";
+import { Orb } from "./SButton";
+import { clamp, debounce, fitCanvas, onVisible, pointer, prefersReduced, trackPointer } from "@/lib/fx";
 
 const interests = ["Daily yoga sessions", "Copy-trading", "30 day challenge", "Both health and wealth"];
 
@@ -19,6 +20,59 @@ const socials = [
 
 type Errors = Partial<Record<"name" | "phone" | "email" | "consent", string>>;
 
+/* A field of dots behind the form: a slow wave along the bottom, lit around the cursor. */
+function DotField() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current!;
+    const reduce = prefersReduced();
+    trackPointer();
+    let { ctx, w, h } = fitCanvas(c);
+    let dots: number[] = [];
+    let vis = false;
+    let raf = 0;
+    const draw = (now: number) => {
+      ctx.clearRect(0, 0, w, h);
+      const r = c.getBoundingClientRect(), mx = pointer.x - r.left, my = pointer.y - r.top, t = now / 1000;
+      for (let i = 0; i < dots.length; i += 2) {
+        const x = dots[i], y = dots[i + 1];
+        const wave = reduce ? 0 : (Math.sin(x * 0.012 + t * 0.8) * 0.5 + 0.5) * clamp((y - h * 0.35) / (h * 0.65), 0, 1);
+        const d = Math.hypot(x - mx, y - my), g = d < 180 ? 1 - d / 180 : 0;
+        const a = 0.05 + wave * 0.12 + g * 0.6;
+        ctx.fillStyle = g > wave * 0.3 ? `rgba(255,190,140,${a})` : `rgba(255,255,255,${a})`;
+        const s = 1.2 + g * 1.6;
+        ctx.fillRect(x - s / 2, y - s / 2, s, s);
+      }
+    };
+    const size = () => {
+      ({ ctx, w, h } = fitCanvas(c));
+      dots = [];
+      const sp = window.innerWidth < 760 ? 24 : 30;
+      for (let y = sp / 2; y < h; y += sp) for (let x = sp / 2; x < w; x += sp) dots.push(x, y);
+      draw(performance.now());
+    };
+    const loop = (now: number) => {
+      if (!vis) return;
+      draw(now);
+      raf = requestAnimationFrame(loop);
+    };
+    size();
+    const onResize = debounce(size);
+    window.addEventListener("resize", onResize);
+    const stop = onVisible(c, (v) => {
+      vis = v && !reduce;
+      cancelAnimationFrame(raf);
+      if (vis) raf = requestAnimationFrame(loop);
+    });
+    return () => {
+      stop();
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", onResize);
+    };
+  }, []);
+  return <canvas className="closing__canvas" ref={ref} aria-hidden />;
+}
+
 export function Enquiry() {
   const [picked, setPicked] = useState<string[]>([interests[0]]);
   const [errors, setErrors] = useState<Errors>({});
@@ -32,145 +86,125 @@ export function Enquiry() {
     const email = String(f.get("email") || "").trim();
     const next: Errors = {};
     if (!name) next.name = "Enter your name so we know who to reply to.";
-    if (phone.length < 10) next.phone = "Enter a 10 digit mobile number.";
+    if (phone.length < 10 || phone.length > 13) next.phone = "Enter a 10 digit mobile number.";
     if (email && !/^\S+@\S+\.\S+$/.test(email)) next.email = "Check the email address, it looks incomplete.";
     if (!f.get("consent")) next.consent = "Tick the box so we can contact you.";
     setErrors(next);
-    if (Object.keys(next).length) return;
+    const first = (["name", "phone", "email", "consent"] as const).find((k) => next[k]);
+    if (first) {
+      (e.currentTarget.elements.namedItem(first) as HTMLElement | null)?.focus();
+      return;
+    }
     // No backend yet: connect this to the client's form service or CRM.
     setSent(name.split(" ")[0]);
   }
 
   const toggle = (v: string) => setPicked((p) => (p.includes(v) ? p.filter((x) => x !== v) : [...p, v]));
+  const err = (k: keyof Errors) => (errors[k] ? { "aria-invalid": true, "aria-describedby": `e-${k}` } : {});
 
   return (
-    <section className="enquiry" id="enquiry">
-      <ParallaxImage className="enquiry__bg" src={img("1470252649378-9c29740c9fa8")} alt="" strength={14} />
-      <div className="enquiry__scrim" aria-hidden />
-      <span className="corner corner--tl" />
-      <span className="corner corner--tr" />
-      <span className="corner corner--bl" />
-      <span className="corner corner--br" />
-
-      <div className="enquiry__inner">
-        <div className="enquiry__copy">
-          <Reveal>
-            <h2 className="enquiry__title">Start your first 1% tomorrow morning.</h2>
-          </Reveal>
-          <Reveal delay={0.1}>
-            <p className="enquiry__sub">
-              We reply within one working day.
-            </p>
-          </Reveal>
-
-          <ul className="contact">
+    <section className="closing" id="join">
+      <DotField />
+      <span id="enquiry" className="anchor" aria-hidden />
+      <div className="wrap join">
+        <div>
+          <p className="eyebrow eyebrow--sun">Join</p>
+          <h2 className="h2 h2--xl">
+            Start your first 1%
+            <br />
+            <span className="muted">tomorrow morning.</span>
+          </h2>
+          <p className="body">We reply within one working day.</p>
+          <ul className="contacts">
             <li>
               <Phone size={16} aria-hidden />
-              +91 80000 00000
+              <a className="link" href="tel:+918000000000">
+                +91 80000 00000
+              </a>
             </li>
             <li>
               <Mail size={16} aria-hidden />
-              hello@onepercentdaily.in
+              <a className="link" href="mailto:hello@onepercentdaily.in">
+                hello@onepercentdaily.in
+              </a>
             </li>
           </ul>
-
           <div className="socials">
             {socials.map((s) => {
               const Icon = s.icon;
               return (
-                <a key={s.label} href={s.href} className="social" aria-label={s.label}>
-                  <Icon size={16} strokeWidth={1.8} aria-hidden />
-                  <span>{s.label}</span>
-                  <ArrowUpRight size={14} className="social__arrow" aria-hidden />
+                <a key={s.label} href={s.href} className="social">
+                  <Icon size={15} strokeWidth={1.8} aria-hidden />
+                  {s.label}
+                  <ArrowUpRight size={13} className="social__go" aria-hidden />
                 </a>
               );
             })}
           </div>
         </div>
 
-        <div className="form-wrap">
-          <AnimatePresence mode="wait" initial={false}>
-            {sent ? (
-              <motion.div
-                key="done"
-                className="form-done"
-                role="status"
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.5, ease }}
-              >
-                <CircleCheck size={36} strokeWidth={1.4} aria-hidden />
-                <h3>Thanks, {sent}. Enquiry sent.</h3>
-                <p>We will call or message you within one working day with the session link and next steps.</p>
-                <button className="form-link" onClick={() => setSent(null)}>
-                  Send another enquiry
-                </button>
-              </motion.div>
-            ) : (
-              <motion.form
-                key="form"
-                className="form"
-                noValidate
-                onSubmit={submit}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-              >
-                <div className="form__row">
-                  <label className={`field${errors.name ? " has-error" : ""}`}>
-                    <span>Full name</span>
-                    <input name="name" autoComplete="name" placeholder="Your name" />
-                    {errors.name && <em>{errors.name}</em>}
-                  </label>
-                  <label className={`field${errors.phone ? " has-error" : ""}`}>
-                    <span>Mobile number</span>
-                    <input name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="10 digit number" />
-                    {errors.phone && <em>{errors.phone}</em>}
-                  </label>
-                </div>
-                <label className={`field${errors.email ? " has-error" : ""}`}>
-                  <span>Email (optional)</span>
-                  <input name="email" type="email" autoComplete="email" placeholder="you@example.com" />
-                  {errors.email && <em>{errors.email}</em>}
-                </label>
-
-                <fieldset className="chips">
-                  <legend>I am interested in</legend>
-                  {interests.map((v) => (
-                    <button
-                      type="button"
-                      key={v}
-                      aria-pressed={picked.includes(v)}
-                      className={picked.includes(v) ? "is-on" : ""}
-                      onClick={() => toggle(v)}
-                    >
-                      {v}
-                    </button>
-                  ))}
-                </fieldset>
-
-                <label className="field">
-                  <span>Message (optional)</span>
-                  <textarea name="message" rows={3} placeholder="Preferred session time, questions, anything else" />
-                </label>
-
-                <label className={`check${errors.consent ? " has-error" : ""}`}>
-                  <input type="checkbox" name="consent" />
-                  <span>I agree to be contacted by phone, WhatsApp or email about my enquiry.</span>
-                </label>
-                {errors.consent && <em className="check__err">{errors.consent}</em>}
-
-                <button type="submit" className="sbtn sbtn--light form__submit">
-                  <span className="sbtn__label">Send enquiry</span>
-                  <span className="sbtn__arrow" aria-hidden>
-                    <ArrowRight size={18} strokeWidth={1.8} />
-                  </span>
-                </button>
-              </motion.form>
-            )}
-          </AnimatePresence>
-        </div>
+        <AnimatePresence mode="wait" initial={false}>
+          {sent ? (
+            <motion.div
+              key="done"
+              className="form form--done"
+              role="status"
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.5, ease }}
+            >
+              <CircleCheck size={40} strokeWidth={1.3} aria-hidden />
+              <h3>Thanks, {sent}. Enquiry sent.</h3>
+              <p>We will call or message you within one working day with the session link and next steps.</p>
+              <button className="link" type="button" onClick={() => setSent(null)}>
+                Send another enquiry
+              </button>
+            </motion.div>
+          ) : (
+            <motion.form key="form" className="form" noValidate onSubmit={submit} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <div className="field">
+                <label htmlFor="f-name">Full name</label>
+                <input id="f-name" name="name" autoComplete="name" placeholder="Your name" {...err("name")} />
+                {errors.name && <p className="err" id="e-name">{errors.name}</p>}
+              </div>
+              <div className="field">
+                <label htmlFor="f-phone">Mobile number</label>
+                <input id="f-phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="10 digit number" {...err("phone")} />
+                {errors.phone && <p className="err" id="e-phone">{errors.phone}</p>}
+              </div>
+              <div className="field field--wide">
+                <label htmlFor="f-email">Email (optional)</label>
+                <input id="f-email" name="email" type="email" autoComplete="email" placeholder="you@example.com" {...err("email")} />
+                {errors.email && <p className="err" id="e-email">{errors.email}</p>}
+              </div>
+              <fieldset className="field interest">
+                <legend>I am interested in</legend>
+                {interests.map((v) => (
+                  <button type="button" key={v} aria-pressed={picked.includes(v)} className={picked.includes(v) ? "is-on" : ""} onClick={() => toggle(v)}>
+                    {v}
+                  </button>
+                ))}
+              </fieldset>
+              <div className="field field--wide">
+                <label htmlFor="f-msg">Message (optional)</label>
+                <textarea id="f-msg" name="message" rows={3} placeholder="Preferred session time, questions, anything else" />
+              </div>
+              <label className="consent">
+                <input type="checkbox" name="consent" {...err("consent")} />
+                <span>I agree to be contacted by phone, WhatsApp or email about my enquiry.</span>
+              </label>
+              {errors.consent && (
+                <p className="err err--wide" id="e-consent">
+                  {errors.consent}
+                </p>
+              )}
+              <button className="btn btn--orb btn--full" type="submit">
+                Send enquiry <Orb />
+              </button>
+            </motion.form>
+          )}
+        </AnimatePresence>
       </div>
     </section>
   );

@@ -1,8 +1,14 @@
-import { ArrowRight } from "lucide-react";
-
 type Variant = "light" | "dark" | "glass";
 
-/** Square label tile with a separate accent arrow tile. */
+/* The glowing sphere at the end of a button, in the side's own colour. */
+export function Orb() {
+  return <span className="orb" aria-hidden />;
+}
+
+/*
+  Pill button with the orb. "light" and "dark" both draw the orb button (kept as names so
+  older call sites keep working); "glass" draws the quiet outline button with no orb.
+*/
 export function SButton({
   href,
   children,
@@ -18,14 +24,11 @@ export function SButton({
   className?: string;
   onClick?: () => void;
 }) {
+  const ghost = variant === "glass" || !arrow;
   return (
-    <a href={href} className={`sbtn sbtn--${variant} ${className}`} onClick={onClick}>
-      <span className="sbtn__label">{children}</span>
-      {arrow && (
-        <span className="sbtn__arrow" aria-hidden>
-          <ArrowRight size={18} strokeWidth={1.8} />
-        </span>
-      )}
+    <a href={href} className={`btn ${ghost ? "btn--ghost" : "btn--orb"} ${className}`} onClick={onClick}>
+      {children}
+      {!ghost && <Orb />}
     </a>
   );
 }

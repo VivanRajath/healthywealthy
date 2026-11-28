@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { X, Mail, CircleCheck, ArrowRight } from "lucide-react";
+import { X, Mail, CircleCheck } from "lucide-react";
 
 
 export function BookModal({
@@ -76,9 +76,7 @@ export function BookModal({
                 We will email the joining details for <strong>{className}</strong> to <strong>{email.trim()}</strong>{" "}
                 within one working day.
               </p>
-              <Dialog.Close className="sbtn sbtn--dark bm__btn">
-                <span className="sbtn__label">Done</span>
-              </Dialog.Close>
+              <Dialog.Close className="btn btn--ghost bm__btn">Done</Dialog.Close>
             </div>
           ) : (
             <form onSubmit={submit} noValidate>
@@ -107,11 +105,9 @@ export function BookModal({
                   </em>
                 )}
               </label>
-              <button type="submit" className="sbtn sbtn--dark bm__btn">
-                <span className="sbtn__label">Request my spot</span>
-                <span className="sbtn__arrow" aria-hidden>
-                  <ArrowRight size={18} strokeWidth={1.8} />
-                </span>
+              <button type="submit" className="btn btn--orb btn--full bm__btn">
+                Request my spot
+                <span className="orb" aria-hidden />
               </button>
               <p className="bm__fine">Free for members. We only use your email to send the session details.</p>
             </form>

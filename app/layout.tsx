@@ -1,55 +1,66 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Manrope, IBM_Plex_Mono } from "next/font/google";
+import { Instrument_Serif, Instrument_Sans, JetBrains_Mono } from "next/font/google";
 import { ModeProvider } from "@/components/ModeProvider";
 import { MarketProvider } from "@/components/MarketProvider";
 import { Depth3D } from "@/components/Depth3D";
-import { Backdrop } from "@/components/Backdrop";
 import { Prewarm } from "@/components/Prewarm";
 import "./globals.css";
+import "./site.css";
 import "./markets.css";
 import "./sections.css";
 import "./rocket.css";
 import "./inside.css";
 import "./classes.css";
-import "./about.css";
+import "./dark.css";
 
-const display = Fraunces({
+const serif = Instrument_Serif({
   subsets: ["latin"],
-  variable: "--font-display",
+  weight: "400",
+  style: ["normal", "italic"],
+  variable: "--font-serif",
   display: "swap",
-  axes: ["opsz", "SOFT"],
 });
 
-// Prices, changes and chart scales only, so the trading side reads like a terminal.
-const mono = IBM_Plex_Mono({
+const sans = Instrument_Sans({
   subsets: ["latin"],
   weight: ["400", "500", "600"],
-  variable: "--font-mono",
-  display: "swap",
-});
-
-const sans = Manrope({
-  subsets: ["latin"],
   variable: "--font-sans",
   display: "swap",
 });
 
+// Prices, times and chart scales, so the trading side reads like a terminal.
+const mono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  variable: "--font-mono",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "1% Daily Healthy Wealthy | 1% better, every day",
+  title: "1% Daily Healthy Wealthy: free morning yoga and copy-trading",
   description:
-    "Free daily live yoga on Google Meet, copy-trading you stay in control of, and a 30 day challenge. Get a little healthier and wealthier every day.",
+    "A club with two sides: free live yoga on Google Meet every morning at 6:30, and copy-trading into your own account for a 50% profit share.",
   metadataBase: new URL("https://healthywealthy.club"),
+  openGraph: {
+    title: "1% Daily Healthy Wealthy",
+    description: "1% better, every day. Free live morning sessions for your body. Copy-trading for your money.",
+    type: "website",
+  },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#F2F4EF",
+  themeColor: "#070708",
 };
 
-const boot = `try{var m=localStorage.getItem('hw-mode');if(m==='wealth'||m==='health'){document.documentElement.dataset.mode=m}}catch(e){}`;
+/*
+  Runs before the page paints: restores the chosen side, and marks a repeat visit so the
+  intro never flashes up on a reload.
+*/
+const boot = `try{var d=document.documentElement,m=localStorage.getItem('hw-mode');if(m==='wealth'||m==='health'){d.dataset.mode=m}if(sessionStorage.getItem('hw-seen')==='1'||matchMedia('(prefers-reduced-motion: reduce)').matches){d.classList.add('intro-seen','is-ready')}}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-mode="health" className={`${display.variable} ${sans.variable} ${mono.variable}`} suppressHydrationWarning>
+    <html lang="en" data-mode="health" className={`${serif.variable} ${sans.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: boot }} />
       </head>
@@ -58,7 +69,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ModeProvider>
           <MarketProvider>
             <Depth3D />
-            <Backdrop />
             <Prewarm />
             {children}
           </MarketProvider>

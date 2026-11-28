@@ -49,7 +49,7 @@ export function heartPoints(n = 240): [number, number][] {
 export const HEART_CUTS = [12.2, 4, -0.2, -4.4, -8.6, -12.8, -17.2].map((y) => HY - y * HS);
 
 /* Layer colours, light at the top to deep at the tip. */
-export const HEART_TONES = ["#38b9ca", "#2aa9bb", "#219aab", "#1c8a9a", "#177889", "#116575"];
+export const HEART_TONES = ["#ffd9a8", "#ffc977", "#ffab6b", "#ff8f52", "#e8662f", "#b44a18"];
 
 /* Centre line of each part when assembled, used to place labels. */
 const mid = (i: number) => (HEART_CUTS[i] + HEART_CUTS[i + 1]) / 2;

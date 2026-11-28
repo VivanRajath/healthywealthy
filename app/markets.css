@@ -529,25 +529,6 @@
   color: rgba(255, 255, 255, 0.5);
 }
 
-.seg {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1px;
-}
-
-.seg button {
-  height: calc(34px * var(--k));
-  font-size: var(--t-small);
-  font-weight: 500;
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.7);
-}
-
-.seg button.is-active {
-  background: rgba(255, 255, 255, 0.92);
-  color: var(--ink);
-}
-
 .ticket__row {
   display: grid;
   grid-template-columns: 1fr 1fr;
