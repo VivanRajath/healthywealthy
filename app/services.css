@@ -1,0 +1,496 @@
+/* ---------- Inside the habit: photo index ----------
+   Opens on light paper with a row of portrait photos that folds into one sticky frame.
+   The Health parts then sit on a dark panel that rises from below, the Wealth parts on
+   paper again. The frame's photo wipes up part by part. */
+.ix {
+  /* Paper and night, and the colours of whatever zone sits under the index (set by JS). */
+  --p-bg: #f2efe9;
+  --p-ink: #14120f;
+  --p-muted: #6d685f;
+  --p-line: rgba(20, 18, 15, 0.14);
+  --d-bg: #0b0b0c;
+  --d-ink: #f2efe9;
+  --d-muted: #8e8a83;
+  --d-line: rgba(255, 255, 255, 0.12);
+  --zi: var(--p-ink);
+  --zb: var(--p-bg);
+  --zm: var(--p-muted);
+  --zl: var(--p-line);
+
+  --fh: min(64svh, calc(560px * var(--k)));
+  --fw: calc(var(--fh) * 0.58);
+  --left: clamp(170px, 16vw, calc(240px * var(--k)));
+  --introH: 175svh;
+
+  position: relative;
+  isolation: isolate;
+  overflow-x: clip;
+  padding: clamp(calc(96px * var(--k)), 12vw, calc(160px * var(--k))) 0 0;
+  background: var(--p-bg);
+  color: var(--p-ink);
+}
+
+.ix.is-dark {
+  --zi: var(--d-ink);
+  --zb: var(--d-bg);
+  --zm: var(--d-muted);
+  --zl: var(--d-line);
+}
+
+.ix .eyebrow {
+  color: var(--p-muted);
+}
+
+.ix .eyebrow::before {
+  background: var(--accent);
+}
+
+.ix__title {
+  margin: 0;
+  max-width: 18ch;
+  font: 400 clamp(calc(44px * var(--k)), 6vw, calc(96px * var(--k))) / 0.98 var(--serif);
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.ix__title span {
+  color: var(--p-muted);
+}
+
+.ix__body {
+  position: relative;
+  margin-top: calc(64px * var(--k));
+  display: grid;
+  grid-template-columns: var(--left) var(--fw) 1fr;
+  column-gap: clamp(calc(28px * var(--k)), 4vw, calc(64px * var(--k)));
+}
+
+/* ---------- Left: the intro line, then the sticky index ---------- */
+.ix__left {
+  display: flex;
+  flex-direction: column;
+}
+
+.ix__lede {
+  height: var(--introH);
+  margin: 0;
+  /* Lands beside the frame about when the photos finish folding into it, then scrolls on. */
+  padding-top: calc(var(--introH) * 0.5);
+  font-size: calc(15px * var(--k));
+  line-height: 1.55;
+  color: var(--p-ink);
+  /* Fades in once the photos have folded into the frame. */
+  opacity: clamp(0, calc((var(--intro, 0) - 0.55) * 3), 1);
+}
+
+.ix__navwrap {
+  flex: 1;
+}
+
+.ix__index {
+  position: sticky;
+  top: calc((100svh - var(--fh)) / 2);
+  display: grid;
+  gap: calc(18px * var(--k));
+  color: var(--zi);
+  transition: color 0.4s var(--ease);
+}
+
+.ix__index > div {
+  display: grid;
+}
+
+.ix__group-name {
+  padding: 7px 10px;
+  font: 500 calc(11px * var(--k)) var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--zm);
+  background: color-mix(in srgb, var(--zi) 8%, transparent);
+  transition: color 0.4s, background-color 0.4s;
+}
+
+.ix__index button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: calc(36px * var(--k));
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--zl);
+  font: 500 calc(11px * var(--k)) / 1.3 var(--mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--zi);
+  transition: background-color 0.35s, color 0.35s, border-color 0.4s;
+}
+
+.ix__index button span:last-child {
+  color: var(--zm);
+}
+
+.ix__index button:hover {
+  background: color-mix(in srgb, var(--zi) 6%, transparent);
+}
+
+/* The open part, inverted like a selected row. */
+.ix__index button.is-active {
+  background: var(--zi);
+  color: var(--zb);
+}
+
+.ix__index button.is-active span:last-child {
+  color: var(--accent);
+}
+
+/* ---------- Middle: the frame ---------- */
+.ix__media {
+  position: relative;
+  /* Room for the caption, so the frame unpins before the caption reaches the next section. */
+  padding-bottom: calc(72px * var(--k));
+  color: var(--zi);
+  transition: color 0.4s var(--ease);
+}
+
+/* Dashed line down the middle of the frame column, behind the frame. */
+.ix__rule {
+  position: absolute;
+  top: calc(-64px * var(--k));
+  bottom: 0;
+  left: 50%;
+  border-left: 1px dashed currentColor;
+  opacity: 0.28;
+}
+
+.ix__stage {
+  --gap: calc(16px * var(--k));
+  position: sticky;
+  top: calc((100svh - var(--fh)) / 2);
+  width: var(--fw);
+  height: var(--fh);
+  z-index: 2;
+}
+
+.ix__card,
+.ix__frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #1a1a1c;
+}
+
+.ix__card {
+  --i: 1;
+  z-index: 0;
+  will-change: transform;
+}
+
+.ix__card:nth-child(1) {
+  transform: translateX(calc(1 * (100% + var(--gap))));
+}
+
+.ix__card:nth-child(2) {
+  transform: translateX(calc(2 * (100% + var(--gap))));
+}
+
+.ix__card:nth-child(3) {
+  transform: translateX(calc(3 * (100% + var(--gap))));
+}
+
+.ix__frame {
+  z-index: 1;
+  box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.5);
+}
+
+.ix__card img,
+.ix__frame img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Each part's photo, uncovered from the bottom up as its article arrives. */
+.ix__shot {
+  --s: 1.12;
+  position: absolute;
+  inset: 0;
+  clip-path: inset(100% 0 0 0);
+  will-change: clip-path;
+}
+
+.ix__shot img {
+  transform: scale(var(--s));
+  transform-origin: 50% 100%;
+}
+
+.ix__dot {
+  position: absolute;
+  z-index: 3;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.ix__dot.is-tl {
+  top: -10px;
+  left: -10px;
+}
+
+.ix__dot.is-tr {
+  top: -10px;
+  right: -10px;
+}
+
+.ix__dot.is-bl {
+  bottom: -10px;
+  left: -10px;
+}
+
+.ix__dot.is-br {
+  bottom: -10px;
+  right: -10px;
+}
+
+.ix__caption {
+  position: absolute;
+  top: calc(100% + 18px);
+  left: 0;
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  width: max-content;
+  max-width: calc(var(--fw) * 1.6);
+  font: 500 calc(11px * var(--k)) var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ix__caption span {
+  color: var(--zm);
+}
+
+/* ---------- Right: the articles ---------- */
+.ix__content {
+  min-width: 0;
+}
+
+.ix__spacer {
+  height: var(--introH);
+}
+
+.ix__group {
+  position: relative;
+  padding: 30svh 0 20svh;
+}
+
+/* Each group's background runs the full width of the screen. */
+.ix__group::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  bottom: 0;
+  left: -100vw;
+  right: -100vw;
+}
+
+.ix__group.is-dark {
+  color: var(--d-ink);
+  --gm: var(--d-muted);
+  --gl: var(--d-line);
+  --ga: var(--accent);
+}
+
+.ix__group.is-dark::before {
+  background: var(--d-bg);
+}
+
+.ix__group.is-light {
+  color: var(--p-ink);
+  --gm: var(--p-muted);
+  --gl: var(--p-line);
+  --ga: color-mix(in srgb, var(--accent) 62%, #000);
+}
+
+.ix__group.is-light::before {
+  background: var(--p-bg);
+}
+
+.ix__group-label {
+  margin: 0 0 calc(40px * var(--k));
+  padding-top: 12px;
+  border-top: 1px solid var(--gl);
+  text-align: right;
+  font: 500 calc(11px * var(--k)) var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gm);
+}
+
+.ix__part {
+  min-height: 72svh;
+  padding: calc(28px * var(--k)) 0 calc(56px * var(--k));
+  max-width: 54ch;
+}
+
+.ix__part + .ix__part {
+  border-top: 1px solid var(--gl);
+}
+
+.ix__part > * {
+  opacity: 0.22;
+  transition: opacity 0.6s var(--ease), transform 0.6s var(--ease);
+}
+
+.ix__part.is-active > * {
+  opacity: 1;
+}
+
+.ix__part-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.ix__num {
+  font: 500 calc(12px * var(--k)) var(--mono);
+  color: var(--ga);
+}
+
+.ix__icon {
+  display: grid;
+  place-items: center;
+  width: calc(46px * var(--k));
+  height: calc(46px * var(--k));
+  border-radius: 50%;
+  border: 1px solid var(--gl);
+  color: var(--ga);
+}
+
+.ix__part h3 {
+  margin: calc(14px * var(--k)) 0 8px;
+  font: 400 clamp(calc(36px * var(--k)), 4vw, calc(60px * var(--k))) / 1 var(--serif);
+  letter-spacing: -0.02em;
+}
+
+.ix__sub {
+  margin: 0;
+  font-weight: 500;
+}
+
+.ix__text {
+  margin: calc(36px * var(--k)) 0 0;
+  font-size: calc(17px * var(--k));
+  color: var(--gm);
+}
+
+.ix__group.is-dark .ix__text {
+  color: var(--ink-soft);
+}
+
+.ix__points {
+  list-style: none;
+  margin: calc(22px * var(--k)) 0 calc(22px * var(--k));
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ix__points li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: calc(34px * var(--k));
+  padding: 0 14px 0 6px;
+  border-radius: 999px;
+  border: 1px solid var(--gl);
+  font-size: calc(14px * var(--k));
+  font-weight: 500;
+}
+
+.ix__points svg {
+  width: calc(22px * var(--k));
+  height: calc(22px * var(--k));
+  padding: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.ix__risk {
+  margin: 0 0 18px;
+  padding-left: 12px;
+  border-left: 2px solid var(--gl);
+  font-size: calc(13px * var(--k));
+  color: var(--gm);
+}
+
+/* The orb button on paper keeps its dark pill. */
+.ix__group.is-light .btn {
+  color: var(--d-ink);
+}
+
+/* ---------- Tablet and phone ----------
+   No row of photos: the articles on the left, the frame standing in a narrow sticky
+   column on the right, still wiping from one photo to the next. */
+@media (max-width: 900px) {
+  .ix {
+    --fh: 46svh;
+    --fw: 30vw;
+    --introH: 8svh;
+  }
+
+  .ix__body {
+    grid-template-columns: 1fr var(--fw);
+    column-gap: 18px;
+  }
+
+  .ix__left,
+  .ix__card,
+  .ix__rule {
+    display: none;
+  }
+
+  .ix__media {
+    order: 2;
+  }
+
+  .ix__stage {
+    top: calc(50svh - var(--fh) / 2);
+  }
+
+  .ix__caption {
+    max-width: var(--fw);
+    width: auto;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .ix__part {
+    min-height: 64svh;
+  }
+
+  .ix__part h3 {
+    font-size: 32px;
+  }
+
+  .ix__text {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ix__card {
+    display: none;
+  }
+
+  .ix__lede {
+    opacity: 1;
+  }
+}

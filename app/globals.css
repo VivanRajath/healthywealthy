@@ -2,7 +2,7 @@
 /*
   Second design: dark editorial. Health is the sunrise (warm orange), Wealth is mint.
   The older token names (--paper, --ink-2, --dash and so on) are kept as aliases so the
-  market terminal, the rocket scene and the class pages read the same palette.
+  market terminal and the class pages read the same palette.
 */
 :root {
   --bg: #070708;
@@ -46,7 +46,7 @@
   --sec-top: calc(var(--header) + clamp(calc(32px * var(--k)), 4vw, calc(56px * var(--k))));
   --sec-bottom: clamp(calc(56px * var(--k)), 6vw, calc(96px * var(--k)));
 
-  /* Type steps used by the terminal, rocket scene and class pages. */
+  /* Type steps used by the terminal and class pages. */
   --t-label: calc(12px * var(--k));
   --t-small: calc(14px * var(--k));
   --t-body: calc(16px * var(--k));

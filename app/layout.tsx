@@ -8,8 +8,7 @@ import "./globals.css";
 import "./site.css";
 import "./markets.css";
 import "./sections.css";
-import "./rocket.css";
-import "./inside.css";
+import "./services.css";
 import "./classes.css";
 import "./dark.css";
 
