@@ -437,50 +437,101 @@
 }
 
 /* ---------- Tablet and phone ----------
-   No row of photos: the articles on the left, the frame standing in a narrow sticky
-   column on the right, still wiping from one photo to the next. */
+   No row of photos and no index: the frame becomes a wide photo strip pinned under the
+   nav, still wiping from one part's photo to the next, and the articles run full width. */
 @media (max-width: 900px) {
   .ix {
-    --fh: 46svh;
-    --fw: 30vw;
-    --introH: 8svh;
+    --introH: 4svh;
+    --strip: clamp(180px, 30svh, 320px);
   }
 
   .ix__body {
-    grid-template-columns: 1fr var(--fw);
-    column-gap: 18px;
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 36px;
   }
 
   .ix__left,
   .ix__card,
-  .ix__rule {
+  .ix__rule,
+  .ix__dot {
     display: none;
   }
 
+  /* Let the stage stick inside the whole body, not just its own grid cell. */
   .ix__media {
-    order: 2;
+    display: contents;
   }
 
   .ix__stage {
-    top: calc(50svh - var(--fh) / 2);
+    grid-row: 1;
+    top: 84px;
+    width: 100%;
+    height: var(--strip);
+  }
+
+  /* Covers the articles as they scroll up behind the strip, in the colour of the zone below. */
+  .ix__stage::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: -84px;
+    bottom: -14px;
+    left: calc(-1 * var(--gutter, 16px));
+    right: calc(-1 * var(--gutter, 16px));
+    background: var(--zb);
+    transition: background-color 0.4s var(--ease);
+  }
+
+  .ix__frame {
+    border-radius: 14px;
+  }
+
+  .ix__frame::after {
+    content: "";
+    position: absolute;
+    inset: 55% 0 0;
+    background: linear-gradient(transparent, rgba(0, 0, 0, 0.6));
+    pointer-events: none;
   }
 
   .ix__caption {
-    max-width: var(--fw);
+    top: auto;
+    bottom: 12px;
+    left: 14px;
+    right: 14px;
+    max-width: none;
     width: auto;
-    flex-direction: column;
-    gap: 4px;
+    color: #fff;
+    z-index: 2;
+  }
+
+  .ix__caption span {
+    color: rgba(255, 255, 255, 0.7);
+  }
+
+  .ix__content {
+    grid-row: 2;
+  }
+
+  .ix__group {
+    padding: 12svh 0 10svh;
+  }
+
+  .ix__group-label {
+    text-align: left;
   }
 
   .ix__part {
-    min-height: 64svh;
+    min-height: 58svh;
+    max-width: none;
   }
 
   .ix__part h3 {
-    font-size: 32px;
+    font-size: 34px;
   }
 
   .ix__text {
+    margin-top: 18px;
     font-size: 16px;
   }
 }

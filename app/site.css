@@ -966,7 +966,9 @@ html.is-ready .hero__switch {
   perspective: 2000px;
   transform: scale(var(--fit, 1));
   transform-origin: 50% 50%;
-  margin-top: -2vh;
+  /* Scaled down on small screens, so take back the layout room the scale leaves empty. */
+  margin-top: calc(-2vh - (1 - var(--fit, 1)) * 320px);
+  margin-bottom: calc((var(--fit, 1) - 1) * 320px);
 }
 
 .fold__floor {
@@ -2665,6 +2667,176 @@ html.is-ready .hero__switch {
 }
 
 /* Very small phones: the Join button goes, the menu carries it. */
+/* Taller phones have room for a taller 1% chart. */
+@media (max-width: 640px) and (min-height: 720px) {
+  .math .math__chart {
+    aspect-ratio: 5 / 4;
+  }
+}
+
+/* Phones: classes and member quotes become swipe rows instead of tall stacks. */
+@media (max-width: 640px) {
+  .classes-grid,
+  .quotes {
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--gutter);
+    margin-inline: calc(-1 * var(--gutter));
+    padding: 4px var(--gutter) 12px;
+    scrollbar-width: none;
+  }
+
+  .classes-grid::-webkit-scrollbar,
+  .quotes::-webkit-scrollbar {
+    display: none;
+  }
+
+  .classes-grid > *,
+  .quotes > * {
+    flex: 0 0 84%;
+    scroll-snap-align: start;
+  }
+
+  .q {
+    min-height: 0;
+  }
+
+  .q blockquote {
+    font-size: 24px;
+    margin-bottom: 28px;
+  }
+
+  /* Leaderboard rows: smaller avatar and streak so the name gets the room. */
+  .board {
+    padding: 20px 16px;
+  }
+
+  .board__list li {
+    grid-template-columns: 18px 32px minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+
+  .av {
+    width: 32px;
+    height: 32px;
+    font-size: 11px;
+  }
+
+  .who small {
+    font-size: 12px;
+  }
+
+  .board__list b {
+    font-size: 22px;
+    gap: 4px;
+  }
+
+  .winners li {
+    display: block;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+
+  .winners svg {
+    vertical-align: -2px;
+    margin-right: 6px;
+  }
+}
+
+/* Phones: the site is split by side, so the Health or Wealth switch stays in the bar, as two icons. */
+@media (max-width: 640px) {
+  .nav .navside {
+    display: flex;
+    margin-left: auto;
+  }
+
+  .nav .navside__label {
+    display: none;
+  }
+
+  .nav .navside__btn {
+    padding: 0 11px;
+    height: 34px;
+  }
+
+  .nav .nav__cta {
+    margin-left: 0;
+  }
+
+  .nav .nav__toggle {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .nav .brand__name {
+    display: none;
+  }
+}
+
+/* Phones: footer link columns two to a row, the brand and contact across the top. */
+@media (max-width: 640px) {
+  .foot__top {
+    grid-template-columns: 1fr 1fr;
+    gap: 28px 16px;
+  }
+
+  .foot__brand {
+    grid-column: 1 / -1;
+  }
+
+  .foot__col ul {
+    gap: 8px;
+  }
+}
+
+/* Phones: the pinned 1% chart has to fit one screen under the nav. */
+@media (max-width: 640px) {
+  .math__pin {
+    align-items: flex-start;
+    padding-top: max(84px, 12svh);
+  }
+
+  .math .eyebrow {
+    display: none;
+  }
+
+  .math .h2 {
+    font-size: 30px;
+  }
+
+  .math .body {
+    margin-top: 12px;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  .math__readout {
+    margin-top: 16px;
+  }
+
+  .math__readout b {
+    font-size: 30px;
+    margin-top: 4px;
+  }
+
+  .math__note {
+    margin-top: 12px;
+    font-size: 11px;
+  }
+
+  .math__grid {
+    gap: 16px;
+  }
+
+  .math__chart {
+    aspect-ratio: 2 / 1;
+  }
+}
+
 @media (max-width: 380px) {
   .nav__cta {
     display: none;

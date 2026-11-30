@@ -139,7 +139,8 @@ export function FoldPhone() {
       ds.setProperty("--rx", ((1 - enter) * 16 + Math.sin(turn * Math.PI) * 6).toFixed(2) + "deg");
       ds.setProperty("--ry", (Math.sin(turn * Math.PI * 2) * 30 * (1 - turn * 0.4)).toFixed(2) + "deg");
       ds.setProperty("--rz", (side * -90).toFixed(2) + "deg");
-      ds.setProperty("--sc", (1 + big * (grow - 1)).toFixed(3));
+      // Wide screens grow the sideways phone after it turns; phones shrink it while it turns so it never runs off the edge.
+      ds.setProperty("--sc", (1 + (grow >= 1 ? big : side) * (grow - 1)).toFixed(3));
       ds.setProperty("--tap", Math.sin(tap * Math.PI).toFixed(3));
       ds.setProperty("--site", site.toFixed(3));
       ds.setProperty("--load", load.toFixed(3));
@@ -179,13 +180,14 @@ export function FoldPhone() {
     const measure = () => {
       const vw = window.innerWidth,
         vh = window.innerHeight;
-      fit = Math.min(1, (vw - 32) / 640, (vh - 230) / 640);
+      // Upright, the phone is 300 wide: size it by that, not by the room it needs sideways.
+      fit = Math.min(1, (vw - 48) / 300, (vh - 230) / 640);
       st.style.setProperty("--fit", fit.toFixed(3));
       // Sideways the phone is 620 by 300: grow it until it fills the room between the caption and the bottom.
       const cap = s.querySelector<HTMLElement>(".fold__cap")!;
       const mid = st.offsetTop + st.offsetHeight / 2;
       const half = Math.min(mid - (cap.offsetTop + cap.offsetHeight) - 20, vh - mid - 24);
-      grow = clamp(Math.min((vw * 0.9) / 620, (half * 2) / 300) / fit, 1, 2.4);
+      grow = clamp(Math.min((vw * 0.92) / 620, (half * 2) / 300) / fit, 0.3, 2.4);
       last = -1;
       update();
     };
