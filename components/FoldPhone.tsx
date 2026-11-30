@@ -1,78 +1,106 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Volume2, VolumeX } from "lucide-react";
 import { clamp, debounce, easeInOut, easeOut, prefersReduced } from "@/lib/fx";
 
 /*
-  The phone: pinned for four screens. It turns, unfolds like a book and grows, with
-  Health on the left screen and Wealth on the right. Closed, its cover shows the 6:30
-  lock screen. Everything moves through CSS custom properties set once per frame.
+  The phone: pinned for four screens.
+  1. It rises and turns, showing the 6:30 lock screen.
+  2. The notification is tapped and the club's site opens in the browser.
+  3. The phone turns sideways and the screen becomes a video, then grows to fill the view.
+  Everything moves through CSS custom properties set once per frame.
+
+  Placeholder video: Mixkit free licence. Swap `video` for the client's own clip
+  (put it in /public/media and use "/media/name.mp4").
 */
 
-const lines = ["It starts at 6:30 every morning.", "Then it opens up.", "Health on the left. Wealth on the right."];
-const trades = [
-  { t: "06:42", side: "Buy", sym: "RELIANCE" },
-  { t: "06:58", side: "Buy", sym: "ICICIBANK" },
-  { t: "07:10", side: "Sell", sym: "TCS" },
-];
+const video = {
+  src: "https://assets.mixkit.co/videos/4420/4420-720.mp4",
+  poster: "https://assets.mixkit.co/videos/4420/4420-thumb-720-0.jpg",
+  label: "A morning yoga session at sunrise",
+};
+
+const lines = ["It starts at 6:30 every morning.", "Tap, and the club opens.", "Turn it sideways. This is a morning with us."];
 
 export function FoldPhone() {
   const sec = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const dev = useRef<HTMLDivElement>(null);
+  const vid = useRef<HTMLVideoElement>(null);
   const [line, setLine] = useState(0);
-  const [today, setToday] = useState({ long: "Tuesday, 24 November", short: "Tue 24" });
+  const [muted, setMuted] = useState(true);
+  const [today, setToday] = useState("Tuesday, 24 November");
 
   useEffect(() => {
-    const now = new Date();
-    setToday({
-      long: now.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" }),
-      short: now.toLocaleDateString("en-IN", { weekday: "short", day: "numeric" }),
-    });
+    setToday(new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" }));
 
-    const s = sec.current!, st = stage.current!, d = dev.current!;
+    const s = sec.current!, st = stage.current!, d = dev.current!, v = vid.current!;
     const reduce = prefersReduced();
     const seg = (p: number, a: number, b: number) => clamp((p - a) / (b - a), 0, 1);
-    let fit = 1, grow = 1, last = -1, ticking = false, li = -1;
+    let fit = 1, grow = 1, last = -1, ticking = false, li = -1, playing = false;
 
     const apply = (p: number) => {
       const enter = easeOut(seg(p, 0, 0.1));
-      const turn = seg(p, 0.08, 0.34);
-      const open = easeInOut(seg(p, 0.34, 0.6));
-      const big = easeInOut(seg(p, 0.68, 0.95));
+      const turn = seg(p, 0.08, 0.3);
+      const tap = seg(p, 0.3, 0.36);
+      const site = easeInOut(seg(p, 0.34, 0.42));
+      const load = easeOut(seg(p, 0.38, 0.5));
+      const side = easeInOut(seg(p, 0.52, 0.72));
+      const show = easeInOut(seg(p, 0.6, 0.72));
+      const big = easeInOut(seg(p, 0.7, 0.92));
       const ds = d.style;
       ds.setProperty("--op", (0.15 + enter * 0.85).toFixed(3));
       ds.setProperty("--ty", ((1 - enter) * 90).toFixed(1) + "px");
       ds.setProperty("--rx", ((1 - enter) * 16 + Math.sin(turn * Math.PI) * 6).toFixed(2) + "deg");
-      ds.setProperty("--ry", (Math.sin(turn * Math.PI * 2) * 36 * (1 - turn * 0.4)).toFixed(2) + "deg");
-      ds.setProperty("--fold", (-180 + open * 180).toFixed(2) + "deg");
-      ds.setProperty("--tx", ((1 - open) * 150).toFixed(1) + "px");
-      ds.setProperty("--ir", (34 - open * 26).toFixed(1) + "px");
-      ds.setProperty("--hinge", open.toFixed(3));
+      ds.setProperty("--ry", (Math.sin(turn * Math.PI * 2) * 30 * (1 - turn * 0.4)).toFixed(2) + "deg");
+      ds.setProperty("--rz", (side * -90).toFixed(2) + "deg");
       ds.setProperty("--sc", (1 + big * (grow - 1)).toFixed(3));
-      st.style.setProperty("--floor", (0.6 * (1 - big * 0.7)).toFixed(3));
-      const next = p < 0.3 ? 0 : p < 0.6 ? 1 : 2;
+      ds.setProperty("--tap", Math.sin(tap * Math.PI).toFixed(3));
+      ds.setProperty("--site", site.toFixed(3));
+      ds.setProperty("--load", load.toFixed(3));
+      ds.setProperty("--vid", show.toFixed(3));
+      st.style.setProperty("--floor", (0.6 * (1 - side * 0.8)).toFixed(3));
+
+      const next = p < 0.3 ? 0 : p < 0.56 ? 1 : 2;
       if (next !== li) {
         li = next;
         setLine(next);
+      }
+
+      // The clip only plays while it is on screen in the phone.
+      const want = !reduce && show > 0.5 && p < 0.999;
+      if (want !== playing) {
+        playing = want;
+        if (want) v.play().catch(() => {});
+        else v.pause();
       }
     };
     const update = () => {
       ticking = false;
       if (reduce) {
-        apply(0.66);
+        apply(1);
         return;
       }
+      const r = s.getBoundingClientRect();
       const total = s.offsetHeight - window.innerHeight;
-      const p = total > 0 ? clamp(-s.getBoundingClientRect().top / total, 0, 1) : 1;
-      if (Math.abs(p - last) < 0.0005) return;
-      last = p;
-      apply(p);
+      const p = total > 0 ? clamp(-r.top / total, 0, 1) : 1;
+      // Past the section, or not reached yet: keep the video paused.
+      const near = r.bottom > 0 && r.top < window.innerHeight;
+      const q = near ? p : p >= 1 ? 1 : 0;
+      if (Math.abs(q - last) < 0.0005) return;
+      last = q;
+      apply(q);
     };
     const measure = () => {
-      fit = Math.min(1, (window.innerWidth - 32) / 600, (window.innerHeight - 230) / 620);
-      grow = clamp(Math.min((window.innerWidth - 24) / 600, (window.innerHeight - 210) / 620) / fit, 1, 1.4);
+      const vw = window.innerWidth, vh = window.innerHeight;
+      fit = Math.min(1, (vw - 32) / 640, (vh - 230) / 640);
       st.style.setProperty("--fit", fit.toFixed(3));
+      // Sideways the phone is 620 by 300: grow it until it fills the room between the caption and the bottom.
+      const cap = s.querySelector<HTMLElement>(".fold__cap")!;
+      const mid = st.offsetTop + st.offsetHeight / 2;
+      const half = Math.min(mid - (cap.offsetTop + cap.offsetHeight) - 20, vh - mid - 24);
+      grow = clamp(Math.min((vw * 0.9) / 620, (half * 2) / 300) / fit, 1, 2.4);
       last = -1;
       update();
     };
@@ -91,6 +119,14 @@ export function FoldPhone() {
     };
   }, []);
 
+  const toggleSound = () => {
+    const v = vid.current;
+    if (!v) return;
+    v.muted = !v.muted;
+    setMuted(v.muted);
+    if (!v.muted) v.play().catch(() => {});
+  };
+
   return (
     <section className="fold" id="app" aria-labelledby="fold-h" ref={sec}>
       <div className="fold__pin">
@@ -102,124 +138,77 @@ export function FoldPhone() {
           ))}
         </h2>
         <div className="fold__stage" ref={stage}>
-          <div className="dev" ref={dev}>
-            {/* Inner left screen: Health */}
-            <div className="dev__half dev__left">
-              <div className="scr scr--app">
-                <div className="app__top">
-                  <span className="app__mark">1%</span>
-                  <span>Today</span>
-                  <span className="app__day">{today.short}</span>
+          <div className="ph" ref={dev}>
+            <div className="ph__screen">
+              {/* 1. Lock screen */}
+              <div className="scr scr--lock ph__lock">
+                <div className="lock__sky" aria-hidden />
+                <span className="lock__date">{today}</span>
+                <b className="lock__time">6:30</b>
+                <div className="lock__note ph__tap">
+                  <span className="lock__icon">1%</span>
+                  <div>
+                    <b>
+                      Healthy Wealthy <i>now</i>
+                    </b>
+                    <span>Morning session is live. Tap to open.</span>
+                  </div>
                 </div>
-                <p className="app__kicker">
-                  <i className="dot dot--sun" />
-                  Health
-                </p>
-                <div className="app__card">
-                  <span className="app__live">
+                <div className="lock__note">
+                  <span className="lock__icon lock__icon--mint">₹</span>
+                  <div>
+                    <b>
+                      Copy-trading <i>6:42</i>
+                    </b>
+                    <span>Master trade mirrored into your account.</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* 2. The club's site, loading in the browser */}
+              <div className="ph__site" aria-hidden>
+                <div className="ph__bar">
+                  <span>healthywealthy.club</span>
+                  <i />
+                </div>
+                <div className="ph__page">
+                  <span className="ph__logo">1%</span>
+                  <p className="ph__eyebrow">Daily Healthy Wealthy</p>
+                  <b className="ph__h">
+                    1% better,
+                    <br />
+                    every day.
+                  </b>
+                  <div className="ph__pills">
+                    <span>Health</span>
+                    <span>Wealth</span>
+                  </div>
+                  <div className="ph__live">
                     <i />
-                    Live now
-                  </span>
-                  <b>Yoga and breathwork</b>
-                  <span className="app__meta">Google Meet, 6:30 to 7:15</span>
-                  <span className="app__btn">Join the session</span>
-                </div>
-                <div className="app__row">
-                  <span>30 day challenge</span>
-                  <b>Day 14</b>
-                </div>
-                <div className="app__dots" aria-hidden>
-                  {Array.from({ length: 30 }, (_, i) => i + 1).map((n) => (
-                    <i key={n} className={n === 14 ? "now" : n === 5 || n === 9 ? "miss" : n < 14 ? "on" : ""} />
-                  ))}
-                </div>
-                <div className="app__stats">
-                  <div>
-                    <span>Streak</span>
-                    <b>12</b>
-                  </div>
-                  <div>
-                    <span>Best</span>
-                    <b>21</b>
-                  </div>
-                  <div>
-                    <span>This month</span>
-                    <b>86%</b>
+                    Live now: yoga and breathwork
                   </div>
                 </div>
+              </div>
+
+              {/* 3. Sideways: the video, turned back upright inside the turned phone */}
+              <div className="ph__video">
+                <video
+                  ref={vid}
+                  src={video.src}
+                  poster={video.poster}
+                  muted
+                  loop
+                  playsInline
+                  preload="none"
+                  aria-label={video.label}
+                />
+                <button type="button" className="ph__sound" onClick={toggleSound} aria-label={muted ? "Turn sound on" : "Mute"}>
+                  {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+                  {muted ? "Sound on" : "Mute"}
+                </button>
               </div>
             </div>
-            {/* Right panel: inner face is Wealth, back face is the closed cover */}
-            <div className="dev__half dev__right">
-              <div className="dev__face dev__inner">
-                <div className="scr scr--app">
-                  <div className="app__top">
-                    <span />
-                    <span>Example account</span>
-                    <span className="app__day">Linked</span>
-                  </div>
-                  <p className="app__kicker">
-                    <i className="dot dot--mint" />
-                    Wealth
-                  </p>
-                  <div className="app__bal">
-                    <span>Balance</span>
-                    <b>₹1,24,580</b>
-                    <em>Funds stay in your account</em>
-                  </div>
-                  <svg className="app__spark" viewBox="0 0 260 70" preserveAspectRatio="none" aria-hidden>
-                    <defs>
-                      <linearGradient id="foldSpark" x1="0" x2="0" y1="0" y2="1">
-                        <stop offset="0" stopColor="#58e0a4" stopOpacity=".35" />
-                        <stop offset="1" stopColor="#58e0a4" stopOpacity="0" />
-                      </linearGradient>
-                    </defs>
-                    <path d="M0 58 L20 54 L38 57 L58 47 L78 49 L98 40 L118 43 L138 33 L160 36 L180 25 L202 28 L222 17 L242 19 L260 9 L260 70 L0 70Z" fill="url(#foldSpark)" />
-                    <path d="M0 58 L20 54 L38 57 L58 47 L78 49 L98 40 L118 43 L138 33 L160 36 L180 25 L202 28 L222 17 L242 19 L260 9" fill="none" stroke="#58e0a4" strokeWidth="2" />
-                  </svg>
-                  <ul className="app__trades">
-                    {trades.map((t) => (
-                      <li key={t.t}>
-                        <span>{t.t}</span>
-                        <b className={t.side === "Sell" ? "sell" : ""}>{t.side}</b>
-                        <span>{t.sym}</span>
-                        <em>Mirrored</em>
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="app__row">
-                    <span>Profit share</span>
-                    <b>50%, only on profit</b>
-                  </div>
-                </div>
-              </div>
-              <div className="dev__face dev__cover">
-                <div className="scr scr--lock">
-                  <div className="lock__sky" aria-hidden />
-                  <span className="lock__date">{today.long}</span>
-                  <b className="lock__time">6:30</b>
-                  <div className="lock__note">
-                    <span className="lock__icon">1%</span>
-                    <div>
-                      <b>
-                        Healthy Wealthy <i>now</i>
-                      </b>
-                      <span>Morning session is live. Tap to join on Google Meet.</span>
-                    </div>
-                  </div>
-                  <div className="lock__note">
-                    <span className="lock__icon lock__icon--mint">₹</span>
-                    <div>
-                      <b>
-                        Copy-trading <i>6:42</i>
-                      </b>
-                      <span>Master trade mirrored into your account.</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <i className="dev__hinge" aria-hidden />
+            <i className="ph__island" aria-hidden />
           </div>
           <i className="fold__floor" aria-hidden />
         </div>

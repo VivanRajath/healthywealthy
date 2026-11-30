@@ -916,7 +916,7 @@ html.is-ready .hero__switch {
   height: 100%;
 }
 
-/* ---------- The phone (pinned: turns, unfolds, opens) ---------- */
+/* ---------- The phone (pinned: turns, opens the site, goes sideways for the video) ---------- */
 .fold {
   position: relative;
   height: 420vh;
@@ -961,11 +961,11 @@ html.is-ready .hero__switch {
 .fold__stage {
   position: relative;
   align-self: center;
-  width: 600px;
+  width: 640px;
   flex: none;
-  margin-inline: calc((100% - 600px) / 2);
+  margin-inline: calc((100% - 640px) / 2);
   justify-self: start;
-  height: 620px;
+  height: 640px;
   perspective: 2000px;
   transform: scale(var(--fit, 1));
   transform-origin: 50% 50%;
@@ -975,8 +975,8 @@ html.is-ready .hero__switch {
 .fold__floor {
   position: absolute;
   left: 50%;
-  bottom: -46px;
-  width: 520px;
+  bottom: -26px;
+  width: 420px;
   height: 60px;
   transform: translateX(-50%);
   background: radial-gradient(closest-side, var(--accent-soft), transparent);
@@ -984,81 +984,208 @@ html.is-ready .hero__switch {
   opacity: var(--floor, 0.6);
 }
 
-.dev {
-  --fold: -180deg;
-  --ir: 34px;
+/* One phone, 300 by 620. Turns sideways (--rz) and grows (--sc) for the video. */
+.ph {
   position: absolute;
-  inset: 0;
-  transform-style: preserve-3d;
-  transform: translateY(var(--ty, 0)) translateX(var(--tx, 150px)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(var(--sc, 1));
-  opacity: var(--op, 1);
-  will-change: transform;
-}
-
-.dev__half {
-  position: absolute;
-  top: 0;
-  width: 50%;
-  height: 100%;
-  transform-style: preserve-3d;
-}
-
-.dev__left {
-  left: 0;
-  transform: translateZ(-1px);
-}
-
-.dev__right {
-  left: 50%;
-  transform-origin: 0 50%;
-  transform: rotateY(var(--fold));
-}
-
-.dev__face {
-  position: absolute;
-  inset: 0;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-}
-
-.dev__cover {
-  transform: rotateY(180deg);
-}
-
-.dev__left,
-.dev__face {
+  top: 10px;
+  left: 170px;
+  width: 300px;
+  height: 620px;
   padding: 9px;
+  border-radius: 44px;
   background: #0b0b0d;
-  border-radius: 36px;
   box-shadow: 0 0 0 1.5px #3a3833, 0 0 0 3px #8d877d, 0 0 0 4px #2a2825, 0 40px 80px -30px rgba(0, 0, 0, 0.9);
+  transform: translateY(var(--ty, 0)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) rotateZ(var(--rz, 0deg)) scale(var(--sc, 1));
+  opacity: var(--op, 1);
 }
 
-.dev__left {
-  border-radius: 36px var(--ir) var(--ir) 36px;
+.ph__screen {
+  position: relative;
+  height: 100%;
+  border-radius: 36px;
+  overflow: hidden;
+  background: #000;
+  isolation: isolate;
 }
 
-.dev__inner {
-  border-radius: var(--ir) 36px 36px var(--ir);
-}
-
-.dev__left .scr {
-  border-radius: 28px calc(var(--ir) - 8px) calc(var(--ir) - 8px) 28px;
-}
-
-.dev__inner .scr {
-  border-radius: calc(var(--ir) - 8px) 28px 28px calc(var(--ir) - 8px);
-}
-
-.dev__hinge {
+.ph__island {
   position: absolute;
+  top: 20px;
   left: 50%;
-  top: 14px;
-  bottom: 14px;
-  width: 2px;
-  margin-left: -1px;
-  background: linear-gradient(#0000, rgba(255, 255, 255, 0.12) 20%, rgba(255, 255, 255, 0.12) 80%, #0000);
-  opacity: var(--hinge, 0);
-  transform: translateZ(1px);
+  width: 84px;
+  height: 24px;
+  margin-left: -42px;
+  border-radius: 999px;
+  background: #000;
+  z-index: 4;
+}
+
+.ph__lock {
+  position: absolute;
+  inset: 0;
+  border-radius: 0;
+  opacity: calc(1 - var(--site, 0));
+}
+
+/* The notification dips as it is tapped. */
+.ph__tap {
+  transform: scale(calc(1 - var(--tap, 0) * 0.05));
+  background: rgba(60, 40, 32, calc(0.55 + var(--tap, 0) * 0.35));
+}
+
+/* The club's site in the phone's browser. */
+.ph__site {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(120% 60% at 50% 110%, rgba(255, 143, 82, 0.4), transparent 60%), #0a0a0b;
+  color: #f2efe9;
+  opacity: var(--site, 0);
+  transform: scale(calc(1.06 - var(--site, 0) * 0.06));
+}
+
+.ph__bar {
+  position: relative;
+  margin: 54px 12px 0;
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  font: 500 12px var(--sans);
+  text-align: center;
+  color: rgba(242, 239, 233, 0.8);
+  overflow: hidden;
+}
+
+.ph__bar i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: calc(var(--load, 0) * 100%);
+  background: var(--accent);
+  opacity: calc(1 - var(--load, 0) * var(--load, 0));
+}
+
+.ph__page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 28px 20px 24px;
+  opacity: var(--load, 0);
+  transform: translateY(calc((1 - var(--load, 0)) * 16px));
+}
+
+.ph__logo {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #0a0a0a;
+  font: 600 13px var(--sans);
+}
+
+.ph__eyebrow {
+  margin: 26px 0 8px;
+  font: 500 10px var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(242, 239, 233, 0.6);
+}
+
+.ph__h {
+  font: 400 44px/0.98 var(--serif);
+  letter-spacing: -0.02em;
+}
+
+.ph__pills {
+  display: flex;
+  gap: 8px;
+  margin-top: 22px;
+}
+
+.ph__pills span {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.ph__pills span:first-child {
+  background: var(--accent);
+  border-color: transparent;
+  color: #0a0a0a;
+}
+
+.ph__live {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.07);
+  font-size: 12px;
+}
+
+.ph__live i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff5a4e;
+  box-shadow: 0 0 0 4px rgba(255, 90, 78, 0.2);
+}
+
+/* Landscape layer: 602 by 282, turned back a quarter so it stands upright once the phone is sideways. */
+.ph__video {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  width: 602px;
+  height: 282px;
+  transform: translate(-50%, -50%) rotate(90deg);
+  opacity: var(--vid, 0);
+  pointer-events: none;
+  background: #000;
+}
+
+.ph__video video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ph__sound {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(10, 10, 11, 0.6);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font: 500 11px var(--sans);
+  pointer-events: auto;
+  cursor: pointer;
+  /* Scales with the phone, so keep it small on the screen. */
+  transform: scale(0.8);
+  transform-origin: 100% 100%;
+}
+
+.ph__sound:hover {
+  background: rgba(10, 10, 11, 0.85);
 }
 
 .scr {
@@ -1165,240 +1292,6 @@ html.is-ready .hero__switch {
 
 .lock__note .lock__icon--mint {
   background: var(--mint);
-}
-
-.scr--app {
-  background: linear-gradient(#141416, #0e0e10);
-  padding: 20px 18px;
-  color: var(--ink);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.app__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.app__mark {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: var(--ink);
-  color: #0a0a0a;
-  font: 600 11px/1 var(--sans);
-}
-
-.app__day {
-  padding: 3px 9px;
-  border-radius: 999px;
-  border: 1px solid var(--line2);
-}
-
-.app__kicker {
-  margin: 6px 0 0;
-  font: 400 30px/1 var(--serif);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-
-.dot--sun {
-  background: var(--sun);
-  box-shadow: 0 0 10px var(--sun);
-}
-
-.dot--mint {
-  background: var(--mint);
-  box-shadow: 0 0 10px var(--mint);
-}
-
-.app__card {
-  display: grid;
-  gap: 4px;
-  padding: 16px;
-  border-radius: 18px;
-  border: 1px solid var(--line2);
-  background: radial-gradient(120% 120% at 100% 0, rgba(255, 143, 82, 0.22), transparent 60%), #18181b;
-}
-
-.app__card b {
-  font: 400 22px/1.1 var(--serif);
-  margin-top: 4px;
-}
-
-.app__meta {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.app__live {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 11px;
-  color: var(--sun2);
-}
-
-.app__live i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--sun);
-}
-
-.app__btn {
-  justify-self: start;
-  margin-top: 10px;
-  padding: 8px 14px;
-  border-radius: 999px;
-  background: var(--ink);
-  color: #0a0a0a;
-  font-weight: 500;
-  font-size: 12.5px;
-}
-
-.app__row {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-  font-size: 12.5px;
-  color: var(--muted);
-}
-
-.app__row b {
-  color: var(--ink);
-  font-weight: 500;
-}
-
-.scr--app > .app__row:last-child {
-  margin-top: auto;
-}
-
-.app__dots {
-  display: grid;
-  grid-template-columns: repeat(10, 1fr);
-  gap: 6px;
-}
-
-.app__dots i {
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.07);
-}
-
-.app__dots i.on {
-  background: linear-gradient(135deg, var(--sun2), var(--sun));
-}
-
-.app__dots i.miss {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px rgba(255, 107, 107, 0.6);
-}
-
-.app__dots i.now {
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--sun2);
-}
-
-.app__stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin-top: auto;
-}
-
-.app__stats div {
-  padding: 10px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.04);
-}
-
-.app__stats span {
-  display: block;
-  font-size: 11px;
-  color: var(--muted);
-}
-
-.app__stats b {
-  font: 400 24px/1.1 var(--serif);
-}
-
-.app__bal {
-  display: grid;
-  gap: 2px;
-}
-
-.app__bal span {
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.app__bal b {
-  font: 400 40px/1 var(--serif);
-  letter-spacing: -0.01em;
-}
-
-.app__bal em {
-  font-style: normal;
-  color: var(--mint);
-  font-size: 13px;
-}
-
-.app__spark {
-  width: 100%;
-  height: 70px;
-}
-
-.app__trades {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 2px;
-  font: 12px/1 var(--mono);
-}
-
-.app__trades li {
-  display: grid;
-  grid-template-columns: 44px 40px 1fr auto;
-  align-items: center;
-  gap: 6px;
-  padding: 9px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.app__trades span:first-child {
-  color: var(--dim);
-}
-
-.app__trades b {
-  font-weight: 500;
-  color: var(--mint);
-}
-
-.app__trades b.sell {
-  color: var(--red);
-}
-
-.app__trades em {
-  font-style: normal;
-  color: var(--muted);
-  font-size: 11px;
 }
 
 /* ---------- Sections ---------- */
