@@ -10,12 +10,14 @@ import { useMode } from "./ModeProvider";
 import { TickerTape } from "./TickerTape";
 import type { Mode } from "@/lib/content";
 
+// Links with a mode show only on that side (CSS on data-mode, so no flash on load).
 const links: { href: string; label: string; mode?: Mode }[] = [
   { href: "/#math", label: "The 1%" },
   { href: "/#health", label: "Health", mode: "health" },
   { href: "/#classes", label: "Classes", mode: "health" },
-  { href: "/#challenge", label: "Challenge" },
+  { href: "/#challenge", label: "Challenge", mode: "health" },
   { href: "/#wealth", label: "Wealth", mode: "wealth" },
+  { href: "/#markets", label: "Markets", mode: "wealth" },
   { href: "/#faq", label: "Questions" },
 ];
 
@@ -45,7 +47,8 @@ function SideToggle({ group }: { group: string }) {
 
 // Class pages are about health only, so they leave the market ticker and the side switch out.
 export function Nav({ ticker = true, sides: showSides = true }: { ticker?: boolean; sides?: boolean }) {
-  const { setMode } = useMode();
+  const { mode, setMode } = useMode();
+  const sheetLinks = links.filter((l) => !l.mode || l.mode === mode);
   const [open, setOpen] = useState(false);
   const [cur, setCur] = useState("");
   // The ticker tucks away while you read down the page and returns when you scroll back up.
@@ -71,10 +74,7 @@ export function Nav({ ticker = true, sides: showSides = true }: { ticker?: boole
 
     // The link for the section in the middle of the screen is marked as current.
     const ids = links.map((l) => l.href.split("#")[1]);
-    const io = new IntersectionObserver(
-      (es) => es.forEach((e) => e.isIntersecting && setCur(e.target.id)),
-      { rootMargin: "-45% 0px -50% 0px" }
-    );
+    const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && setCur(e.target.id)), { rootMargin: "-45% 0px -50% 0px" });
     ids.forEach((id) => {
       const el = document.getElementById(id);
       if (el) io.observe(el);
@@ -99,7 +99,7 @@ export function Nav({ ticker = true, sides: showSides = true }: { ticker?: boole
         <Logo />
         <nav className="nav__links" aria-label="Main">
           {links.map((l) => (
-            <a key={l.label} href={l.href} className={cur && l.href.endsWith("#" + cur) ? "is-cur" : ""} onClick={() => go(l)}>
+            <a key={l.label} href={l.href} className={`${l.mode ? `only-${l.mode}` : ""}${cur && l.href.endsWith("#" + cur) ? " is-cur" : ""}`} onClick={() => go(l)}>
               {l.label}
             </a>
           ))}
@@ -126,14 +126,14 @@ export function Nav({ ticker = true, sides: showSides = true }: { ticker?: boole
               </div>
               <Dialog.Title className="sheet__label">Menu</Dialog.Title>
               <nav className="sheet__links" aria-label="Menu">
-                {links.map((l, i) => (
+                {sheetLinks.map((l, i) => (
                   <a key={l.label} href={l.href} onClick={() => go(l)} style={{ "--i": i } as React.CSSProperties}>
                     <span className="sheet__num">{String(i + 1).padStart(2, "0")}</span>
                     {l.label}
                   </a>
                 ))}
-                <a href="/#join" onClick={() => setOpen(false)} style={{ "--i": links.length } as React.CSSProperties}>
-                  <span className="sheet__num">{String(links.length + 1).padStart(2, "0")}</span>
+                <a href="/#join" onClick={() => setOpen(false)} style={{ "--i": sheetLinks.length } as React.CSSProperties}>
+                  <span className="sheet__num">{String(sheetLinks.length + 1).padStart(2, "0")}</span>
                   Join free
                 </a>
               </nav>

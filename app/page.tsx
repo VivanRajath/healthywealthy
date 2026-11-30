@@ -16,9 +16,11 @@ import { Reveals } from "@/components/Reveals";
 
 /*
   Second design. The page opens on the particle intro, then: hero, why 1%, the two sides,
-  the folding phone, inside the habit (photos that fold into one frame and change part by part), Health
+  the phone with its video, inside the habit (photos that fold into one frame and change part by part), Health
   and the classes, the 30 day challenge, Wealth with the live market terminal, member
   stories, questions, and the enquiry form.
+  Health and Wealth are split: the side chosen in the intro or the nav decides which
+  sections, parts, videos, quotes and questions show.
 */
 export default function Home() {
   return (
@@ -31,9 +33,14 @@ export default function Home() {
         <About />
         <FoldPhone />
         <Services />
-        <Health />
-        <Challenge />
-        <Markets />
+        {/* Each side shows only its own sections. The switch follows data-mode on <html>, set before paint. */}
+        <div className="only-health">
+          <Health />
+          <Challenge />
+        </div>
+        <div className="only-wealth">
+          <Markets />
+        </div>
         <Testimonials />
         <Faq />
         <Enquiry />

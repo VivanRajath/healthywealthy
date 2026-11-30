@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import { clamp, debounce, easeInOut, easeOut, prefersReduced } from "@/lib/fx";
+import type { Mode } from "@/lib/content";
+import { useMode } from "./ModeProvider";
 
 /*
   The phone: pinned for four screens.
@@ -11,19 +13,87 @@ import { clamp, debounce, easeInOut, easeOut, prefersReduced } from "@/lib/fx";
   3. The phone turns sideways and the screen becomes a video, then grows to fill the view.
   Everything moves through CSS custom properties set once per frame.
 
-  Placeholder video: Mixkit free licence. Swap `video` for the client's own clip
-  (put it in /public/media and use "/media/name.mp4").
+  Health and Wealth each have their own story and clip (see `story`), following the site-wide switch.
+  Placeholder videos: Mixkit free licence. Swap them for the client's own clips
+  (put them in /public/media and use "/media/name.mp4").
 */
 
-const video = {
-  src: "https://assets.mixkit.co/videos/4420/4420-720.mp4",
-  poster: "https://assets.mixkit.co/videos/4420/4420-thumb-720-0.jpg",
-  label: "A morning yoga session at sunrise",
+type Note = {
+  icon: string;
+  mint?: boolean;
+  title: string;
+  when: string;
+  text: string;
 };
 
-const lines = ["It starts at 6:30 every morning.", "Tap, and the club opens.", "Turn it sideways. This is a morning with us."];
+// Each side has its own morning: lock screen, notifications, the site it opens and the clip.
+const story: Record<
+  Mode,
+  {
+    lines: string[];
+    time: string;
+    notes: Note[];
+    live: string;
+    video: { src: string; poster: string; label: string };
+  }
+> = {
+  health: {
+    lines: ["It starts at 6:30 every morning.", "Tap, and the club opens.", "Turn it sideways. This is a morning with us."],
+    time: "6:30",
+    notes: [
+      {
+        icon: "1%",
+        title: "Healthy Wealthy",
+        when: "now",
+        text: "Morning session is live. Tap to open.",
+      },
+      {
+        icon: "14",
+        title: "30 day challenge",
+        when: "6:25",
+        text: "Day 14. Keep your streak going.",
+      },
+    ],
+    live: "Live now: yoga and breathwork",
+    video: {
+      src: "https://assets.mixkit.co/videos/4420/4420-720.mp4",
+      poster: "https://assets.mixkit.co/videos/4420/4420-thumb-720-0.jpg",
+      label: "A morning yoga session at sunrise",
+    },
+  },
+  wealth: {
+    lines: ["It starts at 9:15 when the market opens.", "Tap, and the club opens.", "Turn it sideways. This is how copying works."],
+    time: "9:15",
+    notes: [
+      {
+        icon: "₹",
+        mint: true,
+        title: "Copy-trading",
+        when: "now",
+        text: "Master trade mirrored into your account. Tap to open.",
+      },
+      {
+        icon: "N",
+        mint: true,
+        title: "Markets",
+        when: "9:15",
+        text: "NSE and BSE are open.",
+      },
+    ],
+    live: "Markets open: NIFTY 50 live",
+    video: {
+      src: "https://assets.mixkit.co/videos/45707/45707-720.mp4",
+      poster: "https://assets.mixkit.co/videos/45707/45707-thumb-720-0.jpg",
+      label: "An investor scrolling through an investment app on a tablet",
+    },
+  },
+};
 
 export function FoldPhone() {
+  const { mode } = useMode();
+  const st0 = story[mode];
+  const lines = st0.lines;
+  const video = st0.video;
   const sec = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const dev = useRef<HTMLDivElement>(null);
@@ -33,12 +103,26 @@ export function FoldPhone() {
   const [today, setToday] = useState("Tuesday, 24 November");
 
   useEffect(() => {
-    setToday(new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" }));
+    setToday(
+      new Date().toLocaleDateString("en-IN", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+      }),
+    );
 
-    const s = sec.current!, st = stage.current!, d = dev.current!, v = vid.current!;
+    const s = sec.current!,
+      st = stage.current!,
+      d = dev.current!,
+      v = vid.current!;
     const reduce = prefersReduced();
     const seg = (p: number, a: number, b: number) => clamp((p - a) / (b - a), 0, 1);
-    let fit = 1, grow = 1, last = -1, ticking = false, li = -1, playing = false;
+    let fit = 1,
+      grow = 1,
+      last = -1,
+      ticking = false,
+      li = -1,
+      playing = false;
 
     const apply = (p: number) => {
       const enter = easeOut(seg(p, 0, 0.1));
@@ -93,7 +177,8 @@ export function FoldPhone() {
       apply(q);
     };
     const measure = () => {
-      const vw = window.innerWidth, vh = window.innerHeight;
+      const vw = window.innerWidth,
+        vh = window.innerHeight;
       fit = Math.min(1, (vw - 32) / 640, (vh - 230) / 640);
       st.style.setProperty("--fit", fit.toFixed(3));
       // Sideways the phone is 620 by 300: grow it until it fills the room between the caption and the bottom.
@@ -117,7 +202,8 @@ export function FoldPhone() {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
     };
-  }, []);
+    // A new side means a new clip: start the wiring again so it plays and pauses correctly.
+  }, [mode]);
 
   const toggleSound = () => {
     const v = vid.current;
@@ -138,31 +224,24 @@ export function FoldPhone() {
           ))}
         </h2>
         <div className="fold__stage" ref={stage}>
-          <div className="ph" ref={dev}>
+          <div className={`ph ph--${mode}`} ref={dev}>
             <div className="ph__screen">
               {/* 1. Lock screen */}
               <div className="scr scr--lock ph__lock">
                 <div className="lock__sky" aria-hidden />
                 <span className="lock__date">{today}</span>
-                <b className="lock__time">6:30</b>
-                <div className="lock__note ph__tap">
-                  <span className="lock__icon">1%</span>
-                  <div>
-                    <b>
-                      Healthy Wealthy <i>now</i>
-                    </b>
-                    <span>Morning session is live. Tap to open.</span>
+                <b className="lock__time">{st0.time}</b>
+                {st0.notes.map((n, i) => (
+                  <div key={n.title} className={`lock__note${i === 0 ? " ph__tap" : ""}`}>
+                    <span className={`lock__icon${n.mint ? " lock__icon--mint" : ""}`}>{n.icon}</span>
+                    <div>
+                      <b>
+                        {n.title} <i>{n.when}</i>
+                      </b>
+                      <span>{n.text}</span>
+                    </div>
                   </div>
-                </div>
-                <div className="lock__note">
-                  <span className="lock__icon lock__icon--mint">₹</span>
-                  <div>
-                    <b>
-                      Copy-trading <i>6:42</i>
-                    </b>
-                    <span>Master trade mirrored into your account.</span>
-                  </div>
-                </div>
+                ))}
               </div>
 
               {/* 2. The club's site, loading in the browser */}
@@ -180,28 +259,19 @@ export function FoldPhone() {
                     every day.
                   </b>
                   <div className="ph__pills">
-                    <span>Health</span>
-                    <span>Wealth</span>
+                    <span className={mode === "health" ? "is-on" : ""}>Health</span>
+                    <span className={mode === "wealth" ? "is-on" : ""}>Wealth</span>
                   </div>
                   <div className="ph__live">
                     <i />
-                    Live now: yoga and breathwork
+                    {st0.live}
                   </div>
                 </div>
               </div>
 
               {/* 3. Sideways: the video, turned back upright inside the turned phone */}
               <div className="ph__video">
-                <video
-                  ref={vid}
-                  src={video.src}
-                  poster={video.poster}
-                  muted
-                  loop
-                  playsInline
-                  preload="none"
-                  aria-label={video.label}
-                />
+                <video key={video.src} ref={vid} src={video.src} poster={video.poster} muted loop playsInline preload="none" aria-label={video.label} />
                 <button type="button" className="ph__sound" onClick={toggleSound} aria-label={muted ? "Turn sound on" : "Mute"}>
                   {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
                   {muted ? "Sound on" : "Mute"}

@@ -1,7 +1,4 @@
-/* =====================================================================
-   Second design: dark editorial with particles.
-   Layout and type for the home page, the nav and the footer.
-   ===================================================================== */
+
 
 .wrap {
   width: min(100% - 2 * var(--gut), var(--max));
@@ -1027,6 +1024,13 @@ html.is-ready .hero__switch {
   opacity: calc(1 - var(--site, 0));
 }
 
+/* Wealth's 9:15 lock screen: a cooler, greener sky than the sunrise. */
+.ph--wealth .lock__sky {
+  background:
+    radial-gradient(70% 40% at 50% 78%, rgba(88, 224, 164, 0.55), rgba(40, 120, 100, 0.35) 45%, transparent 75%),
+    linear-gradient(#070b0d 0%, #0d1a1c 40%, #12352f 68%, #1f5a48 80%, #0a1512 100%);
+}
+
 /* The notification dips as it is tapped. */
 .ph__tap {
   transform: scale(calc(1 - var(--tap, 0) * 0.05));
@@ -1115,7 +1119,7 @@ html.is-ready .hero__switch {
   font-weight: 500;
 }
 
-.ph__pills span:first-child {
+.ph__pills span.is-on {
   background: var(--accent);
   border-color: transparent;
   color: #0a0a0a;

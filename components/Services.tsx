@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Target, Video, Copy, KeyRound, Flame, Users, Check } from "lucide-react";
+import { Target, Video, Copy, KeyRound, Flame, Users, Check, Activity, Percent } from "lucide-react";
+import { useMode } from "./ModeProvider";
 import { SButton } from "./SButton";
-import { img, riskLine } from "@/lib/content";
+import { img, riskLine, type Mode } from "@/lib/content";
 import { clamp, easeInOut, prefersReduced } from "@/lib/fx";
 
 /*
@@ -12,7 +13,8 @@ import { clamp, easeInOut, prefersReduced } from "@/lib/fx";
   1. A heading over a row of four portrait photos.
   2. Scrolling closes the gaps and slides the photos behind the first, leaving one
      sticky portrait frame (corner dots, a dashed centre line, a "00 / 06" caption).
-  3. A dark panel rises behind the Health parts; the Wealth parts sit on light paper.
+  3. A dark panel rises behind the parts of the chosen side (Health or Wealth, from the
+     site-wide switch).
      A sticky index on the left, one article per part on the right.
   4. Each part's photo wipes up from the bottom of the frame as its article arrives.
 */
@@ -29,88 +31,135 @@ type Part = {
   risk?: boolean;
 };
 
-const groups: { name: string; tone: "dark" | "light"; parts: Part[] }[] = [
+const health: Part[] = [
   {
-    name: "Health",
-    tone: "dark",
-    parts: [
-      {
-        icon: Target,
-        tag: "Mindset",
-        title: "The 1% habit",
-        lead: "One small step a day.",
-        text: "Be 1% better than yesterday. No crash plans, no all-or-nothing weeks. Just a little more than yesterday, built to last.",
-        points: ["One small step a day", "Built to last"],
-        src: img("1506905925346-21bda4d32df4", 900),
-        alt: "Mountain peaks rising above a sea of clouds at dawn",
-      },
-      {
-        icon: Video,
-        tag: "Movement",
-        title: "Live morning sessions",
-        lead: "Free, every morning.",
-        text: "Yoga and exercise on Google Meet with a real coach, at the same time and on the same link every day.",
-        points: ["30 to 60 minutes", "Same link every day"],
-        src: img("1588286840104-8957b019727f", 900),
-        alt: "A group holding a warrior pose together in a studio",
-      },
-      {
-        icon: Flame,
-        tag: "Rhythm",
-        title: "The 30 day challenge",
-        lead: "Show up, top the board.",
-        text: "A monthly theme, daily streaks and a leaderboard. The most consistent members win the month.",
-        points: ["Streaks and rankings", "Monthly winners"],
-        src: img("1517130038641-a774d04afb3c", 900),
-        alt: "A group training together with resistance bands",
-      },
-      {
-        icon: Users,
-        tag: "Together",
-        title: "The community",
-        lead: "Hundreds of members, every morning.",
-        text: "Members across India join the same session before the day starts. Families join together from different cities.",
-        points: ["Members across India", "Families join together"],
-        src: img("1545205597-3d9d02c29597", 900),
-        alt: "Friends sitting together and laughing outdoors",
-      },
-    ],
+    icon: Target,
+    tag: "Mindset",
+    title: "The 1% habit",
+    lead: "One small step a day.",
+    text: "Be 1% better than yesterday. No crash plans, no all-or-nothing weeks. Just a little more than yesterday, built to last.",
+    points: ["One small step a day", "Built to last"],
+    src: img("1506905925346-21bda4d32df4", 900),
+    alt: "Mountain peaks rising above a sea of clouds at dawn",
   },
   {
-    name: "Wealth",
-    tone: "light",
-    parts: [
-      {
-        icon: Copy,
-        tag: "Growth",
-        title: "Copy-trading",
-        lead: "Master trades, in your own account.",
-        text: "Link your trading account. Every master account trade copies into it automatically, sized to your balance.",
-        points: ["Sized to your balance", "50% profit share, no other fees"],
-        src: img("1559526324-4b87b5e36e44", 900),
-        alt: "A laptop showing a trading dashboard on a desk",
-        risk: true,
-      },
-      {
-        icon: KeyRound,
-        tag: "Balance",
-        title: "You stay in control",
-        lead: "Your money never leaves your account.",
-        text: "Withdraw any time from your own broker. Change your password and copying stops at once.",
-        points: ["Withdraw any time", "Change password to stop"],
-        src: img("1611974789855-9c2a0a7236a3", 900),
-        alt: "A stock chart on a trading screen",
-      },
-    ],
+    icon: Video,
+    tag: "Movement",
+    title: "Live morning sessions",
+    lead: "Free, every morning.",
+    text: "Yoga and exercise on Google Meet with a real coach, at the same time and on the same link every day.",
+    points: ["30 to 60 minutes", "Same link every day"],
+    src: img("1588286840104-8957b019727f", 900),
+    alt: "A group holding a warrior pose together in a studio",
+  },
+  {
+    icon: Flame,
+    tag: "Rhythm",
+    title: "The 30 day challenge",
+    lead: "Show up, top the board.",
+    text: "A monthly theme, daily streaks and a leaderboard. The most consistent members win the month.",
+    points: ["Streaks and rankings", "Monthly winners"],
+    src: img("1517130038641-a774d04afb3c", 900),
+    alt: "A group training together with resistance bands",
+  },
+  {
+    icon: Users,
+    tag: "Together",
+    title: "The community",
+    lead: "Hundreds of members, every morning.",
+    text: "Members across India join the same session before the day starts. Families join together from different cities.",
+    points: ["Members across India", "Families join together"],
+    src: img("1545205597-3d9d02c29597", 900),
+    alt: "Friends sitting together and laughing outdoors",
   },
 ];
 
-const parts = groups.flatMap((g) => g.parts.map((p) => ({ ...p, tone: g.tone })));
-const cover = { src: img("1447452001602-7090c7ab2db3", 900), alt: "A person holding a tree pose on a ridge against the morning sun" };
+const wealth: Part[] = [
+  {
+    icon: Copy,
+    tag: "Growth",
+    title: "Copy-trading",
+    lead: "Master trades, in your own account.",
+    text: "Link your trading account. Every master account trade copies into it automatically, sized to your balance.",
+    points: ["Sized to your balance", "Every trade visible"],
+    src: img("1559526324-4b87b5e36e44", 900),
+    alt: "A laptop showing a trading dashboard on a desk",
+    risk: true,
+  },
+  {
+    icon: KeyRound,
+    tag: "Control",
+    title: "You stay in control",
+    lead: "Your money never leaves your account.",
+    text: "Withdraw any time from your own broker. Change your password and copying stops at once.",
+    points: ["Withdraw any time", "Change password to stop"],
+    src: img("1611974789855-9c2a0a7236a3", 900),
+    alt: "A stock chart on a trading screen",
+  },
+  {
+    icon: Activity,
+    tag: "Markets",
+    title: "Live NSE and BSE",
+    lead: "Watch the market with us.",
+    text: "NIFTY, SENSEX and the leading stocks update live on the site, with a full chart and trading terminal.",
+    points: ["Live indices", "Sector heat map"],
+    src: img("1590283603385-17ffb3a7f29f", 900),
+    alt: "Candlestick charts on a trading screen",
+  },
+  {
+    icon: Percent,
+    tag: "Fees",
+    title: "One simple fee",
+    lead: "Paid only when there is profit.",
+    text: "No joining fee and no monthly fee. The club keeps 50% of the profit on copied trades, and nothing when there is no profit.",
+    points: ["No joining fee", "50% of profit, nothing else"],
+    src: img("1554224155-6726b3ff858f", 900),
+    alt: "Papers, a calculator and a pen on a desk",
+  },
+];
+
+// Each side of the club gets its own heading, intro line, opening photo and four parts.
+const sides: Record<
+  Mode,
+  {
+    tone: "dark" | "light";
+    title: [string, string];
+    lede: string;
+    cover: { src: string; alt: string };
+    parts: Part[];
+  }
+> = {
+  health: {
+    tone: "dark",
+    title: ["Four parts.", "One daily habit for your body."],
+    lede: "Move every morning with a real coach, keep your streak and show up with the community. A few minutes a day.",
+    cover: {
+      src: img("1447452001602-7090c7ab2db3", 900),
+      alt: "A person holding a tree pose on a ridge against the morning sun",
+    },
+    parts: health,
+  },
+  wealth: {
+    tone: "dark",
+    title: ["Four parts.", "One daily habit for your money."],
+    lede: "Copy the master trades into your own account, keep full control and follow the market live. A few minutes a day.",
+    cover: {
+      src: img("1460925895917-afdab827c52f", 900),
+      alt: "A laptop showing charts and analytics",
+    },
+    parts: wealth,
+  },
+};
+
 const num = (i: number) => String(i).padStart(2, "0");
 const portrait = (src: string) => src.replace("&q=80", "&h=1500&q=75");
 
 export function Services() {
+  const { mode } = useMode();
+  const side = sides[mode];
+  const parts = side.parts;
+  const groups = [{ name: mode === "health" ? "Health" : "Wealth", tone: side.tone, parts }];
+  const cover = side.cover;
   const sec = useRef<HTMLElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -118,7 +167,9 @@ export function Services() {
   const [zone, setZone] = useState<"light" | "dark">("light");
 
   useEffect(() => {
-    const s = sec.current!, b = body.current!, st = stage.current!;
+    const s = sec.current!,
+      b = body.current!,
+      st = stage.current!;
     const reduce = prefersReduced();
     const cards = [...st.querySelectorAll<HTMLElement>(".ix__card")];
     const shots = [...st.querySelectorAll<HTMLElement>(".ix__shot")];
@@ -191,11 +242,16 @@ export function Services() {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
     };
-  }, []);
+    // The parts change with the side, so the scroll wiring is rebuilt for the new elements.
+  }, [mode]);
 
   const pick = (i: number) => {
     const el = body.current?.querySelectorAll<HTMLElement>(".ix__part")[i];
-    if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - window.innerHeight * 0.3, behavior: "smooth" });
+    if (el)
+      window.scrollTo({
+        top: el.getBoundingClientRect().top + window.scrollY - window.innerHeight * 0.3,
+        behavior: "smooth",
+      });
   };
 
   const caption = active < 0 ? "Healthy Wealthy" : parts[active].title;
@@ -207,16 +263,14 @@ export function Services() {
         <div className="ix__head">
           <p className="eyebrow">Inside the habit</p>
           <h2 className="ix__title">
-            <span>Six parts.</span> One daily habit for your body and your money.
+            <span>{side.title[0]}</span> {side.title[1]}
           </h2>
         </div>
 
         <div className="ix__body" ref={body}>
           {/* Left: the intro line, then the sticky index. */}
           <aside className="ix__left">
-            <p className="ix__lede">
-              Move every morning, copy trades into your own account, and keep showing up. Six small parts that work together, a few minutes a day.
-            </p>
+            <p className="ix__lede">{side.lede}</p>
             <div className="ix__navwrap">
               <nav className="ix__index" aria-label="Parts of the habit">
                 {groups.map((g) => (
