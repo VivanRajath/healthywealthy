@@ -13,6 +13,7 @@ import { Faq } from "@/components/Faq";
 import { Enquiry } from "@/components/Enquiry";
 import { Footer } from "@/components/Sections";
 import { Reveals } from "@/components/Reveals";
+import { JoinPopup } from "@/components/JoinPopup";
 
 /*
   Second design. The page opens on the particle intro, then: hero, why 1%, the two sides,
@@ -47,6 +48,7 @@ export default function Home() {
       </main>
       <Footer />
       <Reveals />
+      <JoinPopup />
     </>
   );
 }

@@ -246,3 +246,38 @@
 .bm__btn {
   margin-top: calc(24px * var(--k));
 }
+
+/* ---------- Join the 1% club popup (uses the booking dialog's look) ---------- */
+.jp {
+  width: min(calc(620px * var(--k)), calc(100% - 2 * var(--gutter)));
+  padding: calc(32px * var(--k));
+}
+
+.jp .bm__when {
+  margin-bottom: calc(22px * var(--k));
+}
+
+.jp .bm__btn {
+  margin-top: calc(20px * var(--k));
+}
+
+.jp__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(18px * var(--k)) calc(16px * var(--k));
+}
+
+.jp .bm__input input {
+  color: var(--ink);
+  color-scheme: dark;
+}
+
+.jp .bm__btn {
+  justify-content: center;
+}
+
+@media (max-width: 560px) {
+  .jp__grid {
+    grid-template-columns: 1fr;
+  }
+}
