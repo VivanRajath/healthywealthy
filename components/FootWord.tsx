@@ -52,8 +52,9 @@ export function FootWord() {
       const m = document.createElement("canvas").getContext("2d")!;
       m.font = font;
       const lines = m.measureText(TEXT).width <= width ? [TEXT] : LINES_NARROW;
-      const textW = Math.ceil(Math.max(...lines.map((l) => m.measureText(l).width)));
       const pctW = m.measureText("1%").width;
+      // Each line is centred; "1%" starts where the first line starts.
+      const pctX = Math.max(0, (el.clientWidth - m.measureText(lines[0]).width) / 2);
 
       const H = Math.ceil(lines.length * lh + fs * 0.18);
       c.style.height = `${H}px`;
@@ -61,13 +62,14 @@ export function FootWord() {
 
       // Draw the text off-screen at CSS pixel scale and read back where the ink is.
       const oc = document.createElement("canvas");
-      oc.width = Math.max(1, Math.min(textW + 8, Math.ceil(w)));
+      oc.width = Math.max(1, Math.ceil(w));
       oc.height = H;
       const o = oc.getContext("2d", { willReadFrequently: true })!;
       o.font = font;
       o.textBaseline = "top";
       o.fillStyle = "#000";
-      lines.forEach((l, i) => o.fillText(l, 0, i * lh + fs * 0.04));
+      o.textAlign = "center";
+      lines.forEach((l, i) => o.fillText(l, oc.width / 2, i * lh + fs * 0.04));
       const data = o.getImageData(0, 0, oc.width, oc.height).data;
 
       // Dot spacing: denser on big screens, capped so phones stay smooth.
@@ -102,7 +104,7 @@ export function FootWord() {
         TX[i] = x + (Math.random() - 0.5) * gap * 0.5;
         TY[i] = y + (Math.random() - 0.5) * gap * 0.5;
         K[i] = 0.035 + Math.random() * 0.05;
-        const isPct = y < lh && x < pctW + 2;
+        const isPct = y < lh && x >= pctX - 2 && x < pctX + pctW + 2;
         G[i] = isPct ? ((y / lh) * 3) | 0 : 3 + Math.min(CREAM.length - 1, ((y % lh) / lh) * CREAM.length) | 0;
         if (entered || reduce) {
           X[i] = TX[i];
