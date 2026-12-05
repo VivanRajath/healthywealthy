@@ -1,5 +1,6 @@
 import { Mail, Phone, MapPin } from "lucide-react";
 import { Logo } from "./Logo";
+import { FootWord } from "./FootWord";
 import { riskLine } from "@/lib/content";
 import { classes } from "@/lib/classes";
 
@@ -60,10 +61,8 @@ export function Footer() {
           </p>
         </div>
 
-        {/* The club's line. On hover a film grain runs through the letters (styles in site.css). */}
-        <p className="foot__word" data-text="1% better every day.">
-          <span className="foot__pct">1%</span> better every day.
-        </p>
+        {/* The club's line in particles, like the hero: the pointer scatters the dots. */}
+        <FootWord />
         <div className="foot__row">
           <span>© {new Date().getFullYear()} 1% Daily Healthy Wealthy. All rights reserved.</span>
           <span>Registration and regulatory details will be listed here before launch.</span>
