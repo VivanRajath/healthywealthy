@@ -281,16 +281,19 @@
   flex: none;
 }
 
+/* The club's seal, on a white disc so the navy reads on the dark site. */
 .brand__mark {
-  display: grid;
-  place-items: center;
-  width: calc(38px * var(--k));
-  height: calc(38px * var(--k));
-  border-radius: 11px;
-  background: var(--ink);
-  color: #0a0a0a;
-  font: 600 calc(14px * var(--k)) / 1 var(--sans);
-  letter-spacing: -0.04em;
+  display: block;
+  flex: none;
+  width: calc(40px * var(--k));
+  height: calc(40px * var(--k));
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.foot .brand__mark {
+  width: calc(56px * var(--k));
+  height: calc(56px * var(--k));
 }
 
 .brand__name {

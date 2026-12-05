@@ -1,9 +1,7 @@
 export function Logo() {
   return (
     <a href="/" className="brand" aria-label="1% Daily Healthy Wealthy, home">
-      <span className="brand__mark" aria-hidden>
-        1%
-      </span>
+      <img className="brand__mark" src="/brand/logo-mark.png" width={40} height={40} alt="" aria-hidden />
       <span className="brand__name">
         Daily
         <br />
