@@ -21,7 +21,9 @@ export function Footer() {
             <ul className="foot__contact">
               <li>
                 <Mail size={15} aria-hidden />
-                hello@onepercentdaily.in
+                <a className="link" href="mailto:contact@healthywealthy.club">
+                  contact@healthywealthy.club
+                </a>
               </li>
               <li>
                 <Phone size={15} aria-hidden />
@@ -58,8 +60,9 @@ export function Footer() {
           </p>
         </div>
 
-        <p className="foot__word" aria-hidden>
-          1%
+        {/* The club's line. On hover a film grain runs through the letters (styles in site.css). */}
+        <p className="foot__word" data-text="1% better every day.">
+          <span className="foot__pct">1%</span> better every day.
         </p>
         <div className="foot__row">
           <span>© {new Date().getFullYear()} 1% Daily Healthy Wealthy. All rights reserved.</span>

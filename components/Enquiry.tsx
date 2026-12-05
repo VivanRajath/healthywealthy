@@ -124,8 +124,8 @@ export function Enquiry() {
             </li>
             <li>
               <Mail size={16} aria-hidden />
-              <a className="link" href="mailto:hello@onepercentdaily.in">
-                hello@onepercentdaily.in
+              <a className="link" href="mailto:contact@healthywealthy.club">
+                contact@healthywealthy.club
               </a>
             </li>
           </ul>
