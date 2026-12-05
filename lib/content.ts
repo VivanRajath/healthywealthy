@@ -115,7 +115,7 @@ export const content: Record<Mode, ModeContent> = {
         detail: "Strength blocks on alternate days.",
         screen: {
           title: "Movement",
-          metric: "Day 14",
+          metric: "Day 1",
           unit: "of the challenge",
           delta: "Consistency rising",
           points: [22, 26, 30, 29, 36, 42, 41, 50, 56],
