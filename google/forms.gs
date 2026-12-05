@@ -17,6 +17,9 @@ var BANNER = SITE + "/brand/email-banner.png";
 var WHATSAPP = "https://wa.me/919513012911";
 var PHONE = "+91 95130 12911";
 var TZ = "Asia/Kolkata";
+// The forms spreadsheet. Named here so the script works whether or not it was created from
+// inside the sheet (a script made at script.google.com has no "active" spreadsheet).
+var SHEET_ID = "1e2McHYHGNW7eG6aImwTZAcDfKZ7axaSVYPUbm0nwCCc";
 
 var SHEETS = {
   registration: {
@@ -79,7 +82,7 @@ function doPost(e) {
 
 /* Finds the tab by name, creating it (with a bold, frozen header row) the first time. */
 function sheetFor(conf) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName(conf.name);
   if (!sheet) {
     var all = ss.getSheets();
