@@ -37,18 +37,43 @@ const RANGES = {
   "5Y": ["5y", "1mo"],
 };
 
-async function chart(yahoo, range, interval) {
-  const path = `/v8/finance/chart/${encodeURIComponent(yahoo)}?range=${range}&interval=${interval}`;
-  for (const host of ["query1", "query2"]) {
-    const r = await fetch(`https://${host}.finance.yahoo.com${path}`, {
-      headers: { "User-Agent": "Mozilla/5.0 (compatible; site-market-widget)", Accept: "application/json" },
-    });
-    if (r.ok) {
-      const j = await r.json();
-      const res = j && j.chart && j.chart.result && j.chart.result[0];
-      if (res) return res;
+/*
+  Upstream balancing. Yahoo serves the same data from two hosts. Each call starts on a random one
+  (spreading load across both), gives up on a slow host after a few seconds, and fails over to the other.
+  A host that keeps failing is skipped for a short while so visitors do not wait on it.
+*/
+const HOSTS = ["query1", "query2"];
+const UPSTREAM_TIMEOUT = 5000;
+const COOL_DOWN = 30000;
+const downUntil = {};
+
+async function upstream(path) {
+  const now = Date.now();
+  const order = Math.random() < 0.5 ? [...HOSTS] : [...HOSTS].reverse();
+  // Healthy hosts first; a host in cool-down is still tried last rather than not at all.
+  order.sort((a, b) => (downUntil[a] > now) - (downUntil[b] > now));
+  for (const host of order) {
+    try {
+      const r = await fetch(`https://${host}.finance.yahoo.com${path}`, {
+        headers: { "User-Agent": "Mozilla/5.0 (compatible; site-market-widget)", Accept: "application/json" },
+        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT),
+      });
+      if (r.ok) {
+        delete downUntil[host];
+        return await r.json();
+      }
+      if (r.status === 429 || r.status >= 500) downUntil[host] = Date.now() + COOL_DOWN;
+    } catch {
+      downUntil[host] = Date.now() + COOL_DOWN;
     }
   }
+  return null;
+}
+
+async function chart(yahoo, range, interval) {
+  const j = await upstream(`/v8/finance/chart/${encodeURIComponent(yahoo)}?range=${range}&interval=${interval}`);
+  const res = j && j.chart && j.chart.result && j.chart.result[0];
+  if (res) return res;
   throw new Error("quote unavailable: " + yahoo);
 }
 
@@ -102,13 +127,8 @@ async function candles(sym, tf) {
 const EXCHANGES = { NSI: "NSE", BSE: "BSE" };
 
 async function search(q) {
-  const path = `/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=12&newsCount=0&listsCount=0`;
-  for (const host of ["query2", "query1"]) {
-    const r = await fetch(`https://${host}.finance.yahoo.com${path}`, {
-      headers: { "User-Agent": "Mozilla/5.0 (compatible; site-market-widget)", Accept: "application/json" },
-    });
-    if (!r.ok) continue;
-    const j = await r.json();
+  const j = await upstream(`/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=12&newsCount=0&listsCount=0`);
+  if (j) {
     const results = ((j && j.quotes) || [])
       .filter((x) => EXCHANGES[x.exchange] && /\.(NS|BO)$/.test(x.symbol || "") && (x.quoteType === "EQUITY" || x.quoteType === "ETF"))
       .slice(0, 8)
@@ -141,10 +161,17 @@ async function lookup(symbol) {
   };
 }
 
-const json = (body, maxAge, status = 200) =>
+const SECURITY = {
+  "X-Content-Type-Options": "nosniff",
+  "Cross-Origin-Resource-Policy": "same-origin",
+  "Referrer-Policy": "no-referrer",
+  "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+};
+
+const json = (body, maxAge, status = 200, extra = {}) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${maxAge}` },
+    headers: { ...SECURITY, "Content-Type": "application/json; charset=utf-8", "Cache-Control": maxAge ? `public, max-age=${maxAge}` : "no-store", ...extra },
   });
 
 async function api(url) {
@@ -173,27 +200,65 @@ async function api(url) {
   return json({ error: "not found" }, 60, 404);
 }
 
+// Visitors asking for the same thing at the same moment share one upstream call (per edge location).
+const inflight = new Map();
+
+function shared(key, make) {
+  let p = inflight.get(key);
+  if (!p) {
+    p = make().finally(() => inflight.delete(key));
+    inflight.set(key, p);
+  }
+  return p;
+}
+
+// A copy of every good answer is kept for a day, so the site still shows the last prices if Yahoo is down.
+const STALE_FOR = 86400;
+const staleKey = (url) => new Request("https://stale.internal" + url.pathname + url.search, { method: "GET" });
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
 
+    // The API only reads.
+    if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "method not allowed" }, 0, 405, { Allow: "GET, HEAD" });
+    // Long query strings are never needed and only make cache keys and logs bigger.
+    if (url.search.length > 120) return json({ error: "bad request" }, 0, 400);
+
+    // Rate limit per visitor (Cloudflare's rate limiting binding, see wrangler.jsonc).
+    if (env.API_LIMIT) {
+      const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+      try {
+        const { success } = await env.API_LIMIT.limit({ key: ip });
+        if (!success) return json({ error: "too many requests, try again in a minute" }, 0, 429, { "Retry-After": "60" });
+      } catch {
+        // If the limiter itself fails, serve the request rather than block real visitors.
+      }
+    }
+
     // Edge cache: one Yahoo round trip serves every visitor for the cache lifetime.
     const cache = typeof caches !== "undefined" ? caches.default : null;
-    const key = new Request(url.toString(), { method: "GET" });
+    const key = new Request(url.origin + url.pathname + url.search, { method: "GET" });
     if (cache) {
       const hit = await cache.match(key);
       if (hit) return hit;
     }
     try {
-      const res = await api(url);
-      if (cache && res.status === 200) ctx.waitUntil(cache.put(key, res.clone()));
-      return res;
-    } catch (e) {
-      return new Response(JSON.stringify({ error: "market data unavailable" }), {
-        status: 502,
-        headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+      const { status, headers, body } = await shared(key.url, async () => {
+        const r = await api(url);
+        const out = { status: r.status, headers: [...r.headers], body: await r.text() };
+        if (cache && out.status === 200) {
+          ctx.waitUntil(cache.put(key, new Response(out.body, { status: 200, headers: out.headers })));
+          ctx.waitUntil(cache.put(staleKey(url), new Response(out.body, { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${STALE_FOR}` } })));
+        }
+        return out;
       });
+      return new Response(request.method === "HEAD" ? null : body, { status, headers });
+    } catch {
+      const old = cache && (await cache.match(staleKey(url)));
+      if (old) return json(JSON.parse(await old.text()), 15, 200, { "X-Data": "stale" });
+      return json({ error: "market data unavailable" }, 0, 502);
     }
   },
 };

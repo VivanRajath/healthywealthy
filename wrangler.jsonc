@@ -11,6 +11,10 @@
     "run_worker_first": ["/api/*"],
     "not_found_handling": "404-page"
   },
+  // Rate limit for /api/*: each visitor (by IP) may make 120 market data requests a minute.
+  // The site itself makes about 6 a minute per open tab, so real visitors never reach it.
+  "ratelimits": [{ "name": "API_LIMIT", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } }],
+  "observability": { "enabled": true },
   // Custom domains are attached on every deploy. DNS and SSL are created by Cloudflare.
   "routes": [
     { "pattern": "healthywealthy.club", "custom_domain": true },

@@ -84,3 +84,10 @@ The risk line lives in one place: `riskLine` in `lib/content.ts`. It appears und
 1. Add the domain in Cloudflare (free plan). Cloudflare shows two nameservers.
 2. GoDaddy, My Products, the domain, DNS, Nameservers, Change, "I'll use my own nameservers", paste the two Cloudflare nameservers.
 3. Wait for propagation, then attach the domain to the Pages project.
+
+## Security and load
+
+- `public/_headers` sets security headers on every page: a Content-Security-Policy that only allows this site plus images.unsplash.com (photos) and assets.mixkit.co (videos), HSTS, no framing, nosniff, a strict referrer policy and a Permissions-Policy that turns off camera, microphone, location and payment. **If you add a photo, video or script from a new host, add that host to the policy or the browser will block it.** Hashed build files are cached for a year.
+- `public/.well-known/security.txt` tells people how to report a security problem.
+- The API in `worker/index.js` only answers GET and HEAD, rejects oversized query strings, only serves Indian listings (so it is not an open proxy) and is rate limited to 120 requests a minute per visitor (`ratelimits` in `wrangler.jsonc`). A normal open tab makes about 6 a minute.
+- Load: pages and files are served from Cloudflare's edge in every region, which already balances visitors across data centres and scales on its own. Market data is cached at the edge, visitors asking for the same thing at once share one upstream call, Yahoo's two hosts are balanced with a 5 second timeout and failover, and if Yahoo is down the last good prices (kept for a day) are served instead of an error.

@@ -1,0 +1,20 @@
+# Security and caching headers for every page and file (Cloudflare Workers static assets).
+# Outside hosts the pages load from: images.unsplash.com (photos) and assets.mixkit.co (videos).
+# Next.js puts small inline scripts in each page, so script-src keeps 'unsafe-inline'.
+
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://images.unsplash.com https://assets.mixkit.co; media-src 'self' https://assets.mixkit.co; font-src 'self'; connect-src 'self'; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'; worker-src 'self'; upgrade-insecure-requests
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), magnetometer=(), gyroscope=(), accelerometer=(), browsing-topics=()
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+  X-Permitted-Cross-Domain-Policies: none
+  X-DNS-Prefetch-Control: off
+
+# Build files have a content hash in their name, so browsers and the edge can keep them for a year.
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
