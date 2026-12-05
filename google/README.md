@@ -50,6 +50,8 @@ npx wrangler secret put SHEETS_URL     # paste the /exec URL
 npx wrangler secret put FORM_SECRET    # paste the same secret as step 3
 ```
 
+Easier: keep both in the project's `.env` file (not committed; `.env.example` shows the format) and upload them together with `npx wrangler secret bulk .env`.
+
 Or in the Cloudflare dashboard: Workers > healthywealthy > Settings > Variables and Secrets > add both as **Secret**. They apply straight away; no redeploy needed.
 
 ## Using the sheet day to day
