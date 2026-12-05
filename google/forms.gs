@@ -180,6 +180,10 @@ function sendReply(type, d) {
     mail.heading.replace(/<[^>]+>/g, "") + "\n\n" + mail.intro.replace(/<[^>]+>/g, "") + "\n\n" + mail.next + "\n\nWhatsApp: " + PHONE + "\n" + SITE;
 
   var opts = { htmlBody: html, name: SENDER, replyTo: FROM };
+  // Attach the banner inside the email, so it shows even when the mail app hides outside images.
+  var banner = bannerBlob();
+  if (banner) opts.inlineImages = { banner: banner };
+  else opts.htmlBody = html.replace("cid:banner", BANNER);
   // Sends from contact@healthywealthy.club when the script runs as that account, or when that
   // address is a "Send mail as" alias of the account running the script.
   if (Session.getEffectiveUser().getEmail() !== FROM && GmailApp.getAliases().indexOf(FROM) >= 0) opts.from = FROM;
@@ -206,7 +210,7 @@ function template(m) {
     '<!doctype html><html><body style="margin:0;padding:0;background:#f4f2ec;">' +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f2ec;padding:24px 12px;"><tr><td align="center">' +
     '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:18px;overflow:hidden;font-family:Segoe UI,Helvetica,Arial,sans-serif;">' +
-    '<tr><td><a href="' + SITE + '"><img src="' + BANNER + '" width="600" alt="1% Daily Healthy Wealthy: 1% better, every day." style="display:block;width:100%;height:auto;border:0;"></a></td></tr>' +
+    '<tr><td><a href="' + SITE + '"><img src="cid:banner" width="600" alt="1% Daily Healthy Wealthy: 1% better, every day." style="display:block;width:100%;height:auto;border:0;"></a></td></tr>' +
     '<tr><td style="padding:32px 32px 8px;">' +
     '<h1 style="margin:0 0 14px;font-family:Georgia,serif;font-weight:400;font-size:30px;line-height:1.15;color:#021b45;">' + m.heading + "</h1>" +
     '<p style="margin:0 0 20px;font-size:16px;line-height:1.6;color:#374151;">' + m.intro + "</p>" +
@@ -220,6 +224,24 @@ function template(m) {
     "Trading involves risk and losses can occur. Profit targets are goals, not guarantees." +
     "</td></tr></table></td></tr></table></body></html>"
   );
+}
+
+/* The banner image, fetched from the site once and kept for 6 hours. */
+function bannerBlob() {
+  try {
+    var cache = CacheService.getScriptCache();
+    var b64 = cache.get("banner64");
+    if (!b64) {
+      var res = UrlFetchApp.fetch(BANNER, { muteHttpExceptions: true });
+      if (res.getResponseCode() !== 200) return null;
+      b64 = Utilities.base64Encode(res.getBlob().getBytes());
+      if (b64.length < 100000) cache.put("banner64", b64, 21600);
+    }
+    return Utilities.newBlob(Utilities.base64Decode(b64), "image/png", "banner.png");
+  } catch (err) {
+    console.error("Banner fetch failed: " + err);
+    return null;
+  }
 }
 
 function esc(s) {
