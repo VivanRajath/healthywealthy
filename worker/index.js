@@ -200,6 +200,119 @@ async function api(url) {
   return json({ error: "not found" }, 60, 404);
 }
 
+/*
+  Forms: the launch registration (/registration and the Join popup) and the enquiry form.
+  The browser posts here; the Worker checks every field and forwards the entry to a Google
+  Apps Script (see google/forms.gs), which writes it to the sheet and emails the reply.
+  The script's address and a shared secret are Worker secrets (SHEETS_URL, FORM_SECRET),
+  so the script cannot be filled with junk by calling it directly.
+*/
+const GENDERS = ["Male", "Female"];
+const INTERESTS = ["Daily yoga sessions", "Copy-trading", "30 day challenge", "Both health and wealth"];
+const SOURCES = ["Registration page", "Join popup"];
+
+// Text for the sheet: trimmed, single line unless allowed, capped, and never read as a formula.
+const clean = (v, max = 80, lines = false) => {
+  let t = String(v ?? "").replace(lines ? /[^\S\n]+/g : /\s+/g, " ").trim().slice(0, max);
+  if (/^[=+\-@\t\r]/.test(t)) t = "'" + t;
+  return t;
+};
+const mobile = (v) => {
+  let d = String(v ?? "").replace(/\D/g, "");
+  if (d.length === 12 && d.startsWith("91")) d = d.slice(2);
+  if (d.length === 11 && d.startsWith("0")) d = d.slice(1);
+  return /^[6-9]\d{9}$/.test(d) ? d : null;
+};
+const emailOk = (v) => /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(v);
+
+function checkForm(type, d) {
+  const bad = (field, msg) => ({ error: msg, field });
+  if (type === "registration") {
+    const source = SOURCES.includes(d.source) ? d.source : "Registration page";
+    const full = source === "Registration page";
+    const name = clean(d.name);
+    if (name.length < 2) return bad("name", "Enter your full name.");
+    const gender = GENDERS.includes(d.gender) ? d.gender : "";
+    if (full && !gender) return bad("gender", "Choose male or female.");
+    const phone = mobile(d.phone);
+    if (!phone) return bad("phone", "Enter a 10 digit mobile number.");
+    const same = d.whatsappSame !== false;
+    const whatsapp = same ? phone : mobile(d.whatsapp);
+    if (!whatsapp) return bad("whatsapp", "Enter your 10 digit WhatsApp number.");
+    const email = clean(d.email, 120).toLowerCase();
+    if (!emailOk(email)) return bad("email", "Enter a valid email address.");
+    const dob = String(d.dob || "");
+    const today = new Date().toISOString().slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dob) || dob < "1900-01-01" || dob > today) return bad("dob", "Check the date of birth.");
+    const place = clean(d.place);
+    if (full && place.length < 2) return bad("place", "Enter your city or area.");
+    if (full && d.consent !== true) return bad("consent", "Tick the box so we can contact you.");
+    return { data: { source, name, gender, phone, whatsapp, email, dob, place } };
+  }
+  if (type === "enquiry") {
+    const name = clean(d.name);
+    if (name.length < 2) return bad("name", "Enter your name so we know who to reply to.");
+    const phone = mobile(d.phone);
+    if (!phone) return bad("phone", "Enter a 10 digit mobile number.");
+    const email = clean(d.email, 120).toLowerCase();
+    if (email && !emailOk(email)) return bad("email", "Check the email address, it looks incomplete.");
+    const interests = (Array.isArray(d.interests) ? d.interests : []).filter((x) => INTERESTS.includes(x));
+    const message = clean(d.message, 1000, true);
+    if (d.consent !== true) return bad("consent", "Tick the box so we can contact you.");
+    return { data: { name, phone, email, interests: interests.join(", "), message } };
+  }
+  return bad("", "Unknown form.");
+}
+
+async function handleForm(request, env) {
+  const url = new URL(request.url);
+  // Only this site's own pages may post (stops other sites using the form).
+  const origin = request.headers.get("Origin") || "";
+  const okOrigin = origin === url.origin || /^https:\/\/(www\.)?healthywealthy\.club$/.test(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+  if (!okOrigin) return json({ error: "forbidden" }, 0, 403);
+  if (!(request.headers.get("Content-Type") || "").includes("application/json")) return json({ error: "bad request" }, 0, 415);
+
+  if (env.FORM_LIMIT) {
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    try {
+      const { success } = await env.FORM_LIMIT.limit({ key: ip });
+      if (!success) return json({ error: "Too many tries. Please wait a minute and try again." }, 0, 429, { "Retry-After": "60" });
+    } catch {}
+  }
+
+  const raw = await request.text();
+  if (raw.length > 8000) return json({ error: "bad request" }, 0, 413);
+  let body;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return json({ error: "bad request" }, 0, 400);
+  }
+  // Hidden field that people never fill in; bots usually do. Pretend it worked.
+  if (body && body.website) return json({ ok: true }, 0);
+
+  const type = body && body.type;
+  const checked = checkForm(type, (body && body.data) || {});
+  if (checked.error) return json({ error: checked.error, field: checked.field }, 0, 422);
+
+  if (!env.SHEETS_URL || !env.FORM_SECRET) return json({ error: "not connected" }, 0, 503);
+  try {
+    const r = await fetch(env.SHEETS_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ secret: env.FORM_SECRET, type, data: checked.data }),
+      redirect: "follow",
+      signal: AbortSignal.timeout(20000),
+    });
+    const out = await r.json().catch(() => null);
+    if (!r.ok || !out || !out.ok) throw new Error((out && out.error) || "script error " + r.status);
+    return json({ ok: true, emailed: !!out.emailed }, 0);
+  } catch (e) {
+    console.log("form forward failed", type, String(e));
+    return json({ error: "save failed" }, 0, 502);
+  }
+}
+
 // Visitors asking for the same thing at the same moment share one upstream call (per edge location).
 const inflight = new Map();
 
@@ -221,7 +334,12 @@ export default {
     const url = new URL(request.url);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
 
-    // The API only reads.
+    // Forms are the only thing that can be posted.
+    if (url.pathname === "/api/form") {
+      if (request.method !== "POST") return json({ error: "method not allowed" }, 0, 405, { Allow: "POST" });
+      return handleForm(request, env);
+    }
+    // Everything else in the API only reads.
     if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "method not allowed" }, 0, 405, { Allow: "GET, HEAD" });
     // Long query strings are never needed and only make cache keys and logs bigger.
     if (url.search.length > 120) return json({ error: "bad request" }, 0, 400);

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { X, User, Phone, Mail, CalendarDays, CircleCheck } from "lucide-react";
+import { sendForm } from "@/lib/forms";
 import { Orb } from "./SButton";
 
 /*
@@ -10,7 +11,7 @@ import { Orb } from "./SButton";
   It asks for name, phone, email and date of birth. Closing it keeps it away for a week;
   joining keeps it away for good (per browser).
 
-  No backend yet: connect `submit` to the client's form service or CRM, like the enquiry form.
+  Saved to the "Registrations" sheet with source "Join popup" (lib/forms.ts, worker/index.js, google/forms.gs).
 */
 
 const KEY = "hw-join";
@@ -50,6 +51,8 @@ export function JoinPopup() {
   const [open, setOpen] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [sent, setSent] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [fail, setFail] = useState("");
   const form = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
@@ -78,8 +81,9 @@ export function JoinPopup() {
     if (!sent) write(String(Date.now()));
   };
 
-  function submit(e: React.FormEvent<HTMLFormElement>) {
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (busy) return;
     const f = new FormData(e.currentTarget);
     const name = String(f.get("name") || "").trim();
     const phone = String(f.get("phone") || "").replace(/\D/g, "");
@@ -93,8 +97,20 @@ export function JoinPopup() {
     else if (dob > today() || dob < "1900-01-01") next.dob = "Check the date of birth.";
     setErrors(next);
     const first = (["name", "phone", "email", "dob"] as const).find((k) => next[k]);
+    const el = e.currentTarget;
     if (first) {
-      (e.currentTarget.elements.namedItem(first) as HTMLElement | null)?.focus();
+      (el.elements.namedItem(first) as HTMLElement | null)?.focus();
+      return;
+    }
+    setFail("");
+    setBusy(true);
+    const res = await sendForm("registration", { source: "Join popup", name, phone, whatsappSame: true, email, dob }, String(f.get("website") || ""));
+    setBusy(false);
+    if (!res.ok) {
+      if (res.field && ["name", "phone", "email", "dob"].includes(res.field)) {
+        setErrors({ [res.field]: res.error });
+        (el.elements.namedItem(res.field) as HTMLElement | null)?.focus();
+      } else setFail(res.error);
       return;
     }
     write("joined");
@@ -152,8 +168,14 @@ export function JoinPopup() {
                 {field("email", "Email", Mail, { type: "email", inputMode: "email", autoComplete: "email", placeholder: "you@example.com" })}
                 {field("dob", "Date of birth", CalendarDays, { type: "date", autoComplete: "bday", min: "1900-01-01", max: today() })}
               </div>
-              <button type="submit" className="btn btn--orb bm__btn">
-                Join the club <Orb />
+              <input className="reg__hp" type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden />
+              {fail && (
+                <p className="err reg__fail" role="alert" style={{ marginTop: 16 }}>
+                  {fail}
+                </p>
+              )}
+              <button type="submit" className="btn btn--orb bm__btn" disabled={busy} aria-busy={busy}>
+                {busy ? "Joining..." : "Join the club"} <Orb />
               </button>
               <p className="bm__fine">We only use these details to contact you about the club.</p>
             </form>

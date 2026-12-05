@@ -7,6 +7,7 @@ import { ease } from "./Motion";
 import { Orb } from "./SButton";
 import { clamp, debounce, fitCanvas, onVisible, pointer, prefersReduced, trackPointer } from "@/lib/fx";
 import { contact } from "@/lib/contact";
+import { sendForm } from "@/lib/forms";
 
 const interests = ["Daily yoga sessions", "Copy-trading", "30 day challenge", "Both health and wealth"];
 
@@ -78,9 +79,12 @@ export function Enquiry() {
   const [picked, setPicked] = useState<string[]>([interests[0]]);
   const [errors, setErrors] = useState<Errors>({});
   const [sent, setSent] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [fail, setFail] = useState("");
 
-  function submit(e: React.FormEvent<HTMLFormElement>) {
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (busy) return;
     const f = new FormData(e.currentTarget);
     const name = String(f.get("name") || "").trim();
     const phone = String(f.get("phone") || "").replace(/\D/g, "");
@@ -92,11 +96,27 @@ export function Enquiry() {
     if (!f.get("consent")) next.consent = "Tick the box so we can contact you.";
     setErrors(next);
     const first = (["name", "phone", "email", "consent"] as const).find((k) => next[k]);
+    const el = e.currentTarget;
     if (first) {
-      (e.currentTarget.elements.namedItem(first) as HTMLElement | null)?.focus();
+      (el.elements.namedItem(first) as HTMLElement | null)?.focus();
       return;
     }
-    // No backend yet: connect this to the client's form service or CRM.
+    // Saved to the "Enquiries" sheet; a reply goes to the email if one was given.
+    setFail("");
+    setBusy(true);
+    const res = await sendForm(
+      "enquiry",
+      { name, phone, email, interests: picked, message: String(f.get("message") || ""), consent: true },
+      String(f.get("website") || "")
+    );
+    setBusy(false);
+    if (!res.ok) {
+      if (res.field && ["name", "phone", "email", "consent"].includes(res.field)) {
+        setErrors({ [res.field]: res.error });
+        (el.elements.namedItem(res.field) as HTMLElement | null)?.focus();
+      } else setFail(res.error);
+      return;
+    }
     setSent(name.split(" ")[0]);
   }
 
@@ -206,8 +226,17 @@ export function Enquiry() {
                   {errors.consent}
                 </p>
               )}
-              <button className="btn btn--orb btn--full" type="submit">
-                Send enquiry <Orb />
+              <input className="reg__hp" type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden />
+              {fail && (
+                <p className="err err--wide reg__fail" role="alert">
+                  {fail}{" "}
+                  <a className="link" href={contact.whatsapp} target="_blank" rel="noopener noreferrer">
+                    WhatsApp {contact.phone}
+                  </a>
+                </p>
+              )}
+              <button className="btn btn--orb btn--full" type="submit" disabled={busy} aria-busy={busy}>
+                {busy ? "Sending..." : "Send enquiry"} <Orb />
               </button>
             </motion.form>
           )}

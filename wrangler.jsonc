@@ -13,7 +13,12 @@
   },
   // Rate limit for /api/*: each visitor (by IP) may make 120 market data requests a minute.
   // The site itself makes about 6 a minute per open tab, so real visitors never reach it.
-  "ratelimits": [{ "name": "API_LIMIT", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } }],
+  // Forms (/api/form) have their own, stricter limit: 6 submissions a minute per visitor.
+  "ratelimits": [
+    { "name": "API_LIMIT", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } },
+    { "name": "FORM_LIMIT", "namespace_id": "1002", "simple": { "limit": 6, "period": 60 } }
+  ],
+  // SHEETS_URL and FORM_SECRET are secrets (Cloudflare dashboard or `wrangler secret put`), never in this file.
   "observability": { "enabled": true },
   // Custom domains are attached on every deploy. DNS and SSL are created by Cloudflare.
   "routes": [

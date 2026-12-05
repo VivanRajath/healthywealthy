@@ -97,3 +97,9 @@ The risk line lives in one place: `riskLine` in `lib/content.ts`. It appears und
 - The club launches on 6 December 2026. `lib/launch.ts` holds the date; "Day N" in the hero and the 30 day challenge are counted from it in India time, in the visitor's browser. Before launch the hero reads "Day 1 starts 6 December".
 - Placeholder leaderboard streaks never exceed the days since launch. Past winners show "The first winner is announced in January 2027" until entries are added to `winners` in `components/Challenge.tsx`. The challenge theme label ("December theme") is set by hand there too.
 - Pages: `/blogs` (empty for now) and a custom 404 page (`app/not-found.tsx`, exported as `404.html`, which Cloudflare serves for unknown URLs).
+
+## Forms and Google Sheets
+
+- `/registration` (launch day registration, not in the menu, hidden from search; `/resgitration` redirects to it), the Join popup and the enquiry form all post to `/api/form` on the Worker. The Worker checks every field, blocks other sites and spam, rate limits (6 a minute per visitor) and forwards to a Google Apps Script.
+- The script (`google/forms.gs`) writes to sheet 1 "Registrations" and sheet 2 "Enquiries" and emails a reply with a banner from contact@healthywealthy.club. Setup steps: `google/README.md`.
+- Until the Worker secrets `SHEETS_URL` and `FORM_SECRET` are set, the forms show "We could not save this just now" with a WhatsApp link instead of pretending to send.
