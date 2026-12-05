@@ -6,6 +6,7 @@ import { ArrowUpRight, CircleCheck, Mail, MessageCircle, Phone, Camera, Play, Br
 import { ease } from "./Motion";
 import { Orb } from "./SButton";
 import { clamp, debounce, fitCanvas, onVisible, pointer, prefersReduced, trackPointer } from "@/lib/fx";
+import { contact } from "@/lib/contact";
 
 const interests = ["Daily yoga sessions", "Copy-trading", "30 day challenge", "Both health and wealth"];
 
@@ -13,7 +14,7 @@ const interests = ["Daily yoga sessions", "Copy-trading", "30 day challenge", "B
 const socials = [
   { label: "Instagram", icon: Camera, href: "#" },
   { label: "YouTube", icon: Play, href: "#" },
-  { label: "WhatsApp", icon: MessageCircle, href: "#" },
+  { label: "WhatsApp", icon: MessageCircle, href: contact.whatsapp },
   { label: "LinkedIn", icon: Briefcase, href: "#" },
   { label: "X", icon: AtSign, href: "#" },
 ];
@@ -118,14 +119,20 @@ export function Enquiry() {
           <ul className="contacts">
             <li>
               <Phone size={16} aria-hidden />
-              <a className="link" href="tel:+918000000000">
-                +91 80000 00000
+              <a className="link" href={contact.tel}>
+                {contact.phone}
+              </a>
+            </li>
+            <li>
+              <MessageCircle size={16} aria-hidden />
+              <a className="link" href={contact.whatsapp} target="_blank" rel="noopener noreferrer">
+                WhatsApp {contact.phone}
               </a>
             </li>
             <li>
               <Mail size={16} aria-hidden />
-              <a className="link" href="mailto:contact@healthywealthy.club">
-                contact@healthywealthy.club
+              <a className="link" href={`mailto:${contact.email}`}>
+                {contact.email}
               </a>
             </li>
           </ul>
@@ -133,7 +140,7 @@ export function Enquiry() {
             {socials.map((s) => {
               const Icon = s.icon;
               return (
-                <a key={s.label} href={s.href} className="social">
+                <a key={s.label} href={s.href} className="social" {...(s.href.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
                   <Icon size={15} strokeWidth={1.8} aria-hidden />
                   {s.label}
                   <ArrowUpRight size={13} className="social__go" aria-hidden />

@@ -2301,7 +2301,22 @@ html.is-ready .hero__switch {
 }
 
 .foot__contact svg {
+  flex: none;
   color: var(--accent);
+}
+
+/* The address runs over three short lines, icon at the top. */
+.foot__addr {
+  align-items: flex-start !important;
+}
+
+.foot__addr svg {
+  margin-top: 3px;
+}
+
+.foot__addr a {
+  display: grid;
+  line-height: 1.5;
 }
 
 .foot__col h3,

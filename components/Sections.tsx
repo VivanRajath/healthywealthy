@@ -1,4 +1,5 @@
-import { Mail, Phone, MapPin } from "lucide-react";
+import { Mail, Phone, MapPin, MessageCircle } from "lucide-react";
+import { contact } from "@/lib/contact";
 import { Logo } from "./Logo";
 import { FootWord } from "./FootWord";
 import { riskLine } from "@/lib/content";
@@ -22,17 +23,29 @@ export function Footer() {
             <ul className="foot__contact">
               <li>
                 <Mail size={15} aria-hidden />
-                <a className="link" href="mailto:contact@healthywealthy.club">
-                  contact@healthywealthy.club
+                <a className="link" href={`mailto:${contact.email}`}>
+                  {contact.email}
                 </a>
               </li>
               <li>
                 <Phone size={15} aria-hidden />
-                +91 80000 00000
+                <a className="link" href={contact.tel}>
+                  {contact.phone}
+                </a>
               </li>
               <li>
+                <MessageCircle size={15} aria-hidden />
+                <a className="link" href={contact.whatsapp} target="_blank" rel="noopener noreferrer">
+                  WhatsApp us
+                </a>
+              </li>
+              <li className="foot__addr">
                 <MapPin size={15} aria-hidden />
-                India
+                <a className="link" href={contact.maps} target="_blank" rel="noopener noreferrer">
+                  {contact.address.map((l) => (
+                    <span key={l}>{l}</span>
+                  ))}
+                </a>
               </li>
             </ul>
           </div>
