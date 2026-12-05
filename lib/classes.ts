@@ -55,7 +55,7 @@ export const classes: HealthClass[] = [
       { src: img("1545389336-cf090694435e", 1400), alt: "A person in tree pose on a misty mountain" },
       { src: img("1544367567-0f2fcb009e0b", 1400), alt: "A yoga pose silhouetted against the sea at dusk" },
     ],
-    facts: { duration: "45 to 60 min", schedule: "Mon to Sat, 6:30 am", where: "Live on Google Meet", level: "All levels", equipment: "A mat", intensity: 2 },
+    facts: { duration: "45 to 60 min", schedule: "Mon to Sat, 5:30 am", where: "Live on Google Meet", level: "All levels", equipment: "A mat", intensity: 2 },
     about: [
       "Every session moves through the same shape: arrive and breathe, warm the spine, build heat with standing poses, then slow right down. The coach offers an easier and a harder option for every pose, so beginners and regulars share the same class.",
       "Over a few weeks you will notice it first in small places. Getting out of bed, carrying the shopping, sitting at a desk all afternoon. That is the 1% at work.",

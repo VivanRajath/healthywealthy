@@ -17,7 +17,7 @@ const faqs: { cat: Exclude<Cat, "All">; q: string; a: string }[] = [
   {
     cat: "Health",
     q: "When are the sessions and how do I join?",
-    a: "Every morning at 6:30 am on Google Meet, 30 to 60 minutes. Book once and use the same link daily.",
+    a: "Every morning at 5:30 am on Google Meet, 30 to 60 minutes. Book once and use the same link daily.",
   },
   {
     cat: "Health",

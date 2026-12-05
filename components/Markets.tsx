@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Star, Info, ShieldCheck, ChartCandlestick, Link2, Wallet, KeyRound, Percent } from "lucide-react";
+import { Star, Info, ShieldCheck, ChartCandlestick } from "lucide-react";
 import { useMarket } from "./MarketProvider";
 import { Tick, Change } from "./TickerTape";
 import { Reveal } from "./Motion";
-import { SButton, Orb } from "./SButton";
+import { Orb } from "./SButton";
+import { StockSearch } from "./StockSearch";
 import { content, riskLine } from "@/lib/content";
 import { fmt, makeCandles, axisLabels, timeframes, initialStocks, initialIndices, type Timeframe, type Quote, type Candle, type LiveCandle } from "@/lib/market";
 
@@ -203,87 +204,6 @@ function CandleChart({ q, tf }: { q: Quote; tf: Timeframe }) {
   );
 }
 
-/* ---------- Copy-trading panel ---------- */
-const masterTrades = [
-  { time: "09:42", side: "Buy", sym: "RELIANCE" },
-  { time: "10:18", side: "Buy", sym: "ICICIBANK" },
-  { time: "11:05", side: "Sell", sym: "TCS" },
-  { time: "13:27", side: "Buy", sym: "GOLDBEES" },
-  { time: "14:51", side: "Sell", sym: "INFY" },
-];
-
-function CopyPanel() {
-  const [on, setOn] = useState(true);
-  return (
-    <div className="copy">
-      <div className="copy__status">
-        <span className={`copy__state${on ? " is-on" : ""}`}>
-          <span className="pulse" aria-hidden />
-          {on ? "Copying the master account" : "Copying paused"}
-        </span>
-        <button
-          className={`toggle${on ? " is-on" : ""}`}
-          role="switch"
-          aria-checked={on}
-          aria-label="Copy trades from the master account"
-          onClick={() => setOn((v) => !v)}
-        >
-          <i />
-        </button>
-      </div>
-
-      <dl className="copy__facts">
-        <div>
-          <dt>
-            <Link2 size={14} aria-hidden />
-            Linked account
-          </dt>
-          <dd>Your broker, ending 4821</dd>
-        </div>
-        <div>
-          <dt>
-            <Wallet size={14} aria-hidden />
-            Withdrawals
-          </dt>
-          <dd>Any time, from your account</dd>
-        </div>
-        <div>
-          <dt>
-            <KeyRound size={14} aria-hidden />
-            Password change
-          </dt>
-          <dd>Stops copying instantly</dd>
-        </div>
-        <div>
-          <dt>
-            <Percent size={14} aria-hidden />
-            Fees
-          </dt>
-          <dd>50% of profit, nothing else</dd>
-        </div>
-      </dl>
-
-      <div className="copy__feed">
-        <span className="ticket__label">Today in the master account</span>
-        <ul>
-          {masterTrades.map((t) => (
-            <li key={t.time}>
-              <span className="copy__time">{t.time}</span>
-              <span className={`copy__side ${t.side === "Buy" ? "is-buy" : "is-sell"}`}>{t.side}</span>
-              <span className="copy__sym">{t.sym}</span>
-              <span className="copy__mirrored">{on ? "Mirrored" : "Skipped"}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <SButton href="#join" variant="light" className="copy__cta btn--mint btn--full">
-        Link your account
-      </SButton>
-    </div>
-  );
-}
-
 /* ---------- Section ---------- */
 export function Markets() {
   const { indices, stocks, sectors, live, open } = useMarket();
@@ -301,9 +221,9 @@ export function Markets() {
         <div>
           <p className="eyebrow eyebrow--mint">Wealth, copy-trading</p>
           <h2 className="h2">
-            Watch the master account,
+            Follow the market,
             <br />
-            <span className="muted">trade by trade.</span>
+            <span className="muted">live from NSE and BSE.</span>
           </h2>
         </div>
         <Reveal delay={0.1} className="markets__intro">
@@ -404,7 +324,8 @@ export function Markets() {
           <CandleChart q={q} tf={tf} />
         </div>
 
-        <CopyPanel />
+        {/* A static site cannot copy trades, so this corner looks up any NSE or BSE stock instead. */}
+        <StockSearch />
 
         <div className="watch">
           <div className="terminal__sub">
@@ -475,7 +396,7 @@ export function Markets() {
         </p>
         <p>
           <Info size={16} aria-hidden />
-          {live ? "Live prices from NSE and BSE, may be delayed." : "Sample prices shown while live data loads."} Master account trades shown are examples. {riskLine}
+          {live ? "Live prices from NSE and BSE, may be delayed." : "Sample prices shown while live data loads."} {riskLine}
         </p>
       </div>
       </div>

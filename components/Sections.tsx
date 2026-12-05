@@ -6,7 +6,7 @@ import { classes } from "@/lib/classes";
 const cols = [
   { title: "Classes", links: classes.map((c) => [c.name, `/classes/${c.slug}/`]) },
   { title: "Wealth", links: [["How copy-trading works", "/#wealth"], ["Markets", "/#markets"], ["Fees", "/#faq"], ["Risk disclosure", "/#risk"]] },
-  { title: "Community", links: [["About us", "/#about"], ["30 day challenge", "/#challenge"], ["Member stories", "/#stories"], ["Join free", "/#join"]] },
+  { title: "Club", links: [["About us", "/about"], ["Services", "/services"], ["30 day challenge", "/#challenge"], ["Member stories", "/#stories"], ["Join free", "/#join"]] },
 ];
 
 /* Footer on every page: brand and links, the full risk disclosure, then the big 1%. */

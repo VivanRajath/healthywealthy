@@ -8,7 +8,7 @@ import { useMode } from "./ModeProvider";
 
 /*
   The phone: pinned for four screens.
-  1. It rises and turns, showing the 6:30 lock screen.
+  1. It rises and turns, showing the 5:30 lock screen.
   2. The notification is tapped and the club's site opens in the browser.
   3. The phone turns sideways and the screen becomes a video, then grows to fill the view.
   Everything moves through CSS custom properties set once per frame.
@@ -38,8 +38,8 @@ const story: Record<
   }
 > = {
   health: {
-    lines: ["It starts at 6:30 every morning.", "Tap, and the club opens.", "Turn it sideways. This is a morning with us."],
-    time: "6:30",
+    lines: ["It starts at 5:30 every morning.", "Tap, and the club opens.", "Turn it sideways. This is a morning with us."],
+    time: "5:30",
     notes: [
       {
         icon: "1%",
@@ -50,7 +50,7 @@ const story: Record<
       {
         icon: "14",
         title: "30 day challenge",
-        when: "6:25",
+        when: "5:25",
         text: "Day 14. Keep your streak going.",
       },
     ],

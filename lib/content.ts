@@ -77,7 +77,7 @@ export const content: Record<Mode, ModeContent> = {
         detail: "30 to 60 minutes, camera on or off.",
         screen: {
           title: "Today's session",
-          metric: "6:30",
+          metric: "5:30",
           unit: "am, Google Meet",
           delta: "Starts in 12 min",
           points: [30, 34, 33, 40, 44, 42, 50, 55, 58],

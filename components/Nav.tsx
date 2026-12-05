@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import * as Dialog from "@radix-ui/react-dialog";
 import { HeartPulse, Coins } from "lucide-react";
@@ -12,7 +13,8 @@ import type { Mode } from "@/lib/content";
 
 // Links with a mode show only on that side (CSS on data-mode, so no flash on load).
 const links: { href: string; label: string; mode?: Mode }[] = [
-  { href: "/#math", label: "The 1%" },
+  { href: "/about", label: "About" },
+  { href: "/services", label: "Services" },
   { href: "/#health", label: "Health", mode: "health" },
   { href: "/#classes", label: "Classes", mode: "health" },
   { href: "/#challenge", label: "Challenge", mode: "health" },
@@ -49,6 +51,9 @@ function SideToggle({ group }: { group: string }) {
 export function Nav({ ticker = true, sides: showSides = true }: { ticker?: boolean; sides?: boolean }) {
   const { mode, setMode } = useMode();
   const sheetLinks = links.filter((l) => !l.mode || l.mode === mode);
+  // The About and Services links are marked on their own pages.
+  const path = usePathname().replace(/\/$/, "");
+  const isCur = (href: string) => (href.startsWith("/#") ? path === "" && !!cur && href.endsWith("#" + cur) : path === href);
   const [open, setOpen] = useState(false);
   const [cur, setCur] = useState("");
   // The ticker tucks away while you read down the page and returns when you scroll back up.
@@ -73,7 +78,7 @@ export function Nav({ ticker = true, sides: showSides = true }: { ticker?: boole
     window.addEventListener("scroll", onScroll, { passive: true });
 
     // The link for the section in the middle of the screen is marked as current.
-    const ids = links.map((l) => l.href.split("#")[1]);
+    const ids = links.map((l) => l.href.split("#")[1]).filter(Boolean);
     const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && setCur(e.target.id)), { rootMargin: "-45% 0px -50% 0px" });
     ids.forEach((id) => {
       const el = document.getElementById(id);
@@ -99,7 +104,7 @@ export function Nav({ ticker = true, sides: showSides = true }: { ticker?: boole
         <Logo />
         <nav className="nav__links" aria-label="Main">
           {links.map((l) => (
-            <a key={l.label} href={l.href} className={`${l.mode ? `only-${l.mode}` : ""}${cur && l.href.endsWith("#" + cur) ? " is-cur" : ""}`} onClick={() => go(l)}>
+            <a key={l.label} href={l.href} className={`${l.mode ? `only-${l.mode}` : ""}${isCur(l.href) ? " is-cur" : ""}`} onClick={() => go(l)}>
               {l.label}
             </a>
           ))}

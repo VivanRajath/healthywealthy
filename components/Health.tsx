@@ -6,7 +6,7 @@ import { content, srcset } from "@/lib/content";
 import { classes } from "@/lib/classes";
 import { Orb } from "./SButton";
 
-/* Counts down to the next 6:30 am IST session (01:00 UTC), or shows how long it has been live. */
+/* Counts down to the next 5:30 am IST session (00:00 UTC), or shows how long it has been live. */
 function Countdown() {
   const [state, setState] = useState({ text: "Starts in --:--:--", bar: 0 });
   useEffect(() => {
@@ -14,7 +14,7 @@ function Countdown() {
     const pad = (v: number) => String(v).padStart(2, "0");
     const tick = () => {
       const now = Date.now(), d = new Date(now);
-      let start = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 1, 0, 0);
+      let start = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 0, 0, 0);
       if (now >= start && now < start + LEN) {
         const m = Math.floor((now - start) / 60e3);
         setState({ text: m < 1 ? "Live now, just started" : `Live now, started ${m} min ago`, bar: ((now - start) / LEN) * 100 });
@@ -72,7 +72,7 @@ export function Health() {
             <div className="session__glow" aria-hidden />
             <p className="label">Today’s session</p>
             <p className="session__time">
-              6:30<small>am</small>
+              5:30<small>am</small>
             </p>
             <p className="session__where">Google Meet, Morning flow, 45 min</p>
             <Countdown />

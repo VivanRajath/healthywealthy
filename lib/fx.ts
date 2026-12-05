@@ -62,27 +62,3 @@ export function debounce(fn: () => void, ms = 150) {
 }
 
 export const prefersReduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-/*
-  The intro and the hero talk through this: the intro says when the page opens and
-  whether it opens with the burst; the hero starts its particles then.
-*/
-type Reveal = { burst: boolean };
-declare global {
-  interface Window {
-    __hwReveal?: Reveal;
-  }
-}
-export function announceReveal(burst: boolean) {
-  window.__hwReveal = { burst };
-  window.dispatchEvent(new CustomEvent<Reveal>("hw:reveal", { detail: { burst } }));
-}
-export function whenRevealed(cb: (r: Reveal) => void) {
-  if (window.__hwReveal) {
-    cb(window.__hwReveal);
-    return () => {};
-  }
-  const on = (e: Event) => cb((e as CustomEvent<Reveal>).detail);
-  window.addEventListener("hw:reveal", on, { once: true });
-  return () => window.removeEventListener("hw:reveal", on);
-}

@@ -884,9 +884,7 @@
 .cchart__axis-y,
 .cchart__axis-x,
 .cchart__last-tag,
-.heat__cell strong,
-.copy__time,
-.copy__sym {
+.heat__cell strong {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;

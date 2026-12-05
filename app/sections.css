@@ -1,4 +1,4 @@
-/* Copy-trading panel inside the Wealth terminal, and the risk note style. */
+/* Stock lookup inside the Wealth terminal, and the risk note style. */
 
 /* ---------- Risk notes ---------- */
 .risk {
@@ -17,161 +17,252 @@
   color: var(--accent);
 }
 
-/* ---------- Copy-trading panel ---------- */
-.copy {
+/* ---------- Stock lookup, inside the Wealth terminal ---------- */
+.lookup {
   grid-area: ticket;
   display: flex;
   flex-direction: column;
-  gap: calc(18px * var(--k));
-  padding: calc(20px * var(--k));
+  min-width: 0;
 }
 
-.copy__status {
+.lookup__body {
+  display: flex;
+  flex-direction: column;
+  gap: calc(14px * var(--k));
+  padding: calc(16px * var(--k)) calc(20px * var(--k)) calc(20px * var(--k));
+}
+
+.lookup__field {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: calc(12px * var(--k));
-  padding-bottom: calc(16px * var(--k));
-  border-bottom: 1px dashed rgba(255, 255, 255, 0.16);
+  gap: 10px;
+  height: calc(46px * var(--k));
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(0, 0, 0, 0.35);
+  color: rgba(255, 255, 255, 0.55);
+  transition: border-color 0.2s;
 }
 
-.copy__state {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(12px * var(--k));
-  font-size: var(--t-small);
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.6);
+.lookup__field:focus-within {
+  border-color: var(--accent-2, var(--mint));
 }
 
-.copy__state:not(.is-on) .pulse {
-  background: rgba(255, 255, 255, 0.4);
+.lookup__field input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: max(16px, var(--t-small));
 }
 
-.copy__state:not(.is-on) .pulse::after {
+.lookup__field input::-webkit-search-cancel-button {
   display: none;
 }
 
-.copy__state.is-on {
-  color: var(--white);
-}
-
-.toggle {
-  position: relative;
-  width: calc(48px * var(--k));
-  height: calc(26px * var(--k));
-  flex: none;
-  background: rgba(255, 255, 255, 0.16);
-  transition: background-color 0.3s;
-}
-
-.toggle i {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: calc(20px * var(--k));
-  height: calc(20px * var(--k));
-  background: var(--white);
-  transition: transform 0.3s var(--ease);
-}
-
-.toggle.is-on {
-  background: var(--up);
-}
-
-.toggle.is-on i {
-  transform: translateX(calc(22px * var(--k)));
-}
-
-.copy__facts {
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.copy__facts div {
-  display: flex;
-  justify-content: space-between;
-  gap: calc(12px * var(--k));
-  padding: calc(10px * var(--k)) 0;
-  font-size: var(--t-small);
-  border-bottom: 1px dashed rgba(255, 255, 255, 0.08);
-}
-
-.copy__facts dt {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(8px * var(--k));
+.lookup__clear {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
   color: rgba(255, 255, 255, 0.6);
 }
 
-.copy__facts dd {
-  margin: 0;
-  text-align: right;
-  font-weight: 500;
+.lookup__clear:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
 }
 
-.copy__feed {
+.lookup__spin {
+  animation: lookup-spin 0.8s linear infinite;
+}
+
+@keyframes lookup-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.lookup__quick {
   display: flex;
-  flex-direction: column;
-  gap: calc(10px * var(--k));
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--t-label);
+  color: rgba(255, 255, 255, 0.5);
 }
 
-.copy__feed ul {
+.lookup__quick span {
+  margin-right: 2px;
+}
+
+.lookup__quick button {
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: var(--t-label);
+}
+
+.lookup__quick button:hover {
+  border-color: var(--mint);
+  color: #fff;
+}
+
+.lookup__results {
   list-style: none;
   margin: 0;
   padding: 0;
+  max-height: calc(320px * var(--k));
+  overflow-y: auto;
 }
 
-.copy__feed li {
-  display: grid;
-  grid-template-columns: calc(46px * var(--k)) calc(44px * var(--k)) 1fr auto;
+.lookup__results button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
   align-items: center;
-  gap: calc(10px * var(--k));
-  padding: calc(8px * var(--k)) 0;
-  font-size: var(--t-small);
-  font-variant-numeric: tabular-nums;
+  gap: 12px;
+  padding: 10px 8px;
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.1);
+  text-align: left;
 }
 
-.copy__time {
+.lookup__results button:hover,
+.lookup__results button:focus-visible {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.lookup__results span {
+  min-width: 0;
+}
+
+.lookup__results strong,
+.lookup__title strong {
+  display: block;
+  font: 600 var(--t-small) var(--mono);
+  color: #fff;
+}
+
+.lookup__results small,
+.lookup__title small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--t-label);
   color: rgba(255, 255, 255, 0.5);
 }
 
-.copy__side {
-  display: inline-grid;
-  place-items: center;
-  height: calc(20px * var(--k));
-  font-size: var(--t-label);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+.lookup__results em {
+  flex: none;
+  font: 500 var(--t-label) var(--mono);
+  font-style: normal;
+  color: rgba(255, 255, 255, 0.5);
 }
 
-.copy__side.is-buy {
-  background: color-mix(in srgb, var(--up) 25%, transparent);
-  color: var(--up);
+.lookup__msg {
+  margin: 0;
+  font-size: var(--t-small);
+  color: rgba(255, 255, 255, 0.6);
 }
 
-.copy__side.is-sell {
-  background: color-mix(in srgb, var(--down) 25%, transparent);
+.lookup__msg--err {
   color: var(--down);
 }
 
-.copy__sym {
-  font-weight: 600;
+.lookup__card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
-.copy__mirrored {
+.lookup__title {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.lookup__title > span {
+  min-width: 0;
+}
+
+.lookup__price {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.lookup__price b {
+  font: 400 clamp(calc(30px * var(--k)), 2.6vw, calc(40px * var(--k))) / 1 var(--serif);
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+
+.lookup__price span {
+  font: 500 var(--t-small) var(--mono);
+}
+
+.lookup__price .is-up {
+  color: var(--up);
+}
+
+.lookup__price .is-down {
+  color: var(--down);
+}
+
+.lookup__line {
+  width: 100%;
+  height: calc(64px * var(--k));
+}
+
+.lookup__line path {
+  fill: none;
+  stroke-width: 1.6;
+  vector-effect: non-scaling-stroke;
+}
+
+.lookup__line.is-up path {
+  stroke: var(--up);
+}
+
+.lookup__line.is-down path {
+  stroke: var(--down);
+}
+
+.lookup__facts {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.lookup__facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
   font-size: var(--t-label);
+}
+
+.lookup__facts dt {
   color: rgba(255, 255, 255, 0.5);
 }
 
-.copy__cta {
-  margin-top: auto;
-  width: 100%;
+.lookup__facts dd {
+  margin: 0;
+  font-family: var(--mono);
+  color: #fff;
 }
 
-.copy__cta .sbtn__label {
-  flex: 1;
-  justify-content: center;
+.lookup__time {
+  margin: 0;
+  font-size: var(--t-label);
+  color: rgba(255, 255, 255, 0.45);
 }

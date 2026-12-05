@@ -9,6 +9,7 @@ import "./site.css";
 import "./markets.css";
 import "./sections.css";
 import "./services.css";
+import "./pages.css";
 import "./classes.css";
 import "./dark.css";
 
@@ -38,7 +39,7 @@ const mono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "1% Daily Healthy Wealthy: free morning yoga and copy-trading",
   description:
-    "A club with two sides: free live yoga on Google Meet every morning at 6:30, and copy-trading into your own account for a 50% profit share.",
+    "A club with two sides: free live yoga on Google Meet every morning at 5:30, and copy-trading into your own account for a 50% profit share.",
   metadataBase: new URL("https://healthywealthy.club"),
   openGraph: {
     title: "1% Daily Healthy Wealthy",
@@ -52,10 +53,10 @@ export const viewport: Viewport = {
 };
 
 /*
-  Runs before the page paints: restores the chosen side, and marks a repeat visit so the
-  intro never flashes up on a reload.
+  Runs before the page paints: restores the chosen side, then lets the hero text animate in
+  on the first frames (without waiting for the page's scripts to load).
 */
-const boot = `try{var d=document.documentElement,m=localStorage.getItem('hw-mode');if(m==='wealth'||m==='health'){d.dataset.mode=m}if(sessionStorage.getItem('hw-seen')==='1'||matchMedia('(prefers-reduced-motion: reduce)').matches){d.classList.add('intro-seen','is-ready')}}catch(e){}`;
+const boot = `try{var d=document.documentElement,m=localStorage.getItem('hw-mode');if(m==='wealth'||m==='health'){d.dataset.mode=m}if(matchMedia('(prefers-reduced-motion: reduce)').matches){d.classList.add('is-ready')}else{requestAnimationFrame(function(){requestAnimationFrame(function(){d.classList.add('is-ready')})})}}catch(e){d.classList.add('is-ready')}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

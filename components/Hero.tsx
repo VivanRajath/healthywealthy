@@ -7,7 +7,7 @@ import { useMarket } from "./MarketProvider";
 import { Orb } from "./SButton";
 import { fmt, pct } from "@/lib/market";
 import { img, type Mode } from "@/lib/content";
-import { debounce, fitCanvas, onVisible, pointer, prefersReduced, rgb, trackPointer, whenRevealed } from "@/lib/fx";
+import { debounce, fitCanvas, onVisible, pointer, prefersReduced, rgb, trackPointer } from "@/lib/fx";
 
 /*
   Particle hero. A few thousand points gather into the person holding a tree pose on
@@ -301,7 +301,9 @@ function createParticles(c: HTMLCanvasElement, first: Mode): Engine {
   const figReady = loadFigure().then((f) => {
     fig = f;
   });
-  const stopReveal = whenRevealed(({ burst }) => {
+  // No intro screen any more: the particles form the figure as soon as it has loaded.
+  const burst = false;
+  {
     figReady.then(() => {
       if (dead) return;
       ({ ctx, w, h } = fitCanvas(c));
@@ -312,7 +314,7 @@ function createParticles(c: HTMLCanvasElement, first: Mode): Engine {
       if (reduce) settle();
       else play();
     });
-  });
+  }
 
   return {
     setMode(m) {
@@ -334,7 +336,6 @@ function createParticles(c: HTMLCanvasElement, first: Mode): Engine {
       dead = true;
       pause();
       stopVis();
-      stopReveal();
       window.removeEventListener("resize", onResize);
       document.removeEventListener("visibilitychange", onVis);
     },
@@ -351,8 +352,7 @@ function Facts() {
     mode === "health"
       ? [
           { k: "Joining fee", v: "₹0" },
-          { k: "Longest streak", v: "212 days" },
-          { k: "Live, every morning", v: "6:30 am" },
+          { k: "Live, every morning", v: "5:30 am" },
         ]
       : [
           { k: live ? (open ? "NIFTY 50, live" : "NIFTY 50, at close") : "NIFTY 50", v: fmt(nifty.price), d: `${c >= 0 ? "+" : ""}${c.toFixed(2)}%`, up: c >= 0 },

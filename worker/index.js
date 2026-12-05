@@ -95,6 +95,52 @@ async function candles(sym, tf) {
   return { open: isOpen(res.meta), candles: out };
 }
 
+/*
+  Stock lookup: any NSE or BSE listing, found by name or symbol. Only Indian listings (.NS, .BO)
+  are served, so these endpoints cannot be used as an open proxy either.
+*/
+const EXCHANGES = { NSI: "NSE", BSE: "BSE" };
+
+async function search(q) {
+  const path = `/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=12&newsCount=0&listsCount=0`;
+  for (const host of ["query2", "query1"]) {
+    const r = await fetch(`https://${host}.finance.yahoo.com${path}`, {
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; site-market-widget)", Accept: "application/json" },
+    });
+    if (!r.ok) continue;
+    const j = await r.json();
+    const results = ((j && j.quotes) || [])
+      .filter((x) => EXCHANGES[x.exchange] && /\.(NS|BO)$/.test(x.symbol || "") && (x.quoteType === "EQUITY" || x.quoteType === "ETF"))
+      .slice(0, 8)
+      .map((x) => ({ symbol: x.symbol, code: x.symbol.replace(/\.(NS|BO)$/, ""), name: x.longname || x.shortname || x.symbol, exchange: EXCHANGES[x.exchange] }));
+    return { results };
+  }
+  throw new Error("search unavailable");
+}
+
+async function lookup(symbol) {
+  const res = await chart(symbol, "1d", "5m");
+  const m = res.meta;
+  const closes = ((res.indicators.quote[0] || {}).close || []).filter((v) => v != null);
+  const step = Math.max(1, Math.ceil(closes.length / 40));
+  const spark = closes.filter((_, i) => i % step === 0 || i === closes.length - 1).map(round);
+  return {
+    symbol,
+    code: symbol.replace(/\.(NS|BO)$/, ""),
+    exchange: symbol.endsWith(".BO") ? "BSE" : "NSE",
+    name: m.longName || m.shortName || symbol,
+    price: m.regularMarketPrice,
+    prevClose: m.chartPreviousClose ?? m.previousClose,
+    high: m.regularMarketDayHigh,
+    low: m.regularMarketDayLow,
+    yearHigh: m.fiftyTwoWeekHigh,
+    yearLow: m.fiftyTwoWeekLow,
+    spark,
+    open: isOpen(m),
+    time: m.regularMarketTime,
+  };
+}
+
 const json = (body, maxAge, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
@@ -112,6 +158,17 @@ async function api(url) {
     if (!SYMBOLS[sym] || !RANGES[tf]) return json({ error: "unknown symbol or timeframe" }, 3600, 400);
     const c = await candles(sym, tf);
     return json(c, tf === "1D" && c.open ? 30 : tf === "1D" || tf === "1W" ? 300 : 3600);
+  }
+  if (url.pathname === "/api/search") {
+    const q = (url.searchParams.get("q") || "").trim();
+    if (!/^[\p{L}\p{N} &.\-]{1,40}$/u.test(q)) return json({ results: [] }, 3600);
+    return json(await search(q), 86400);
+  }
+  if (url.pathname === "/api/quote") {
+    const sym = (url.searchParams.get("sym") || "").toUpperCase();
+    if (!/^[A-Z0-9&-]{1,20}\.(NS|BO)$/.test(sym)) return json({ error: "unknown symbol" }, 3600, 400);
+    const q = await lookup(sym);
+    return json(q, q.open ? 30 : 300);
   }
   return json({ error: "not found" }, 60, 404);
 }

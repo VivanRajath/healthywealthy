@@ -83,22 +83,6 @@
   color: #fff;
 }
 
-.toggle {
-  border-radius: 999px;
-}
-
-.toggle i {
-  border-radius: 50%;
-}
-
-.copy__side {
-  border-radius: 6px;
-}
-
-.copy__cta {
-  margin-top: auto;
-}
-
 .watch__fav {
   border-radius: 8px;
 }

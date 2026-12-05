@@ -93,8 +93,8 @@ const wealth: Part[] = [
     lead: "Your money never leaves your account.",
     text: "Withdraw any time from your own broker. Change your password and copying stops at once.",
     points: ["Withdraw any time", "Change password to stop"],
-    src: img("1611974789855-9c2a0a7236a3", 900),
-    alt: "A stock chart on a trading screen",
+    src: img("1612010167108-3e6b327405f0", 900),
+    alt: "A laptop showing a stock price chart",
   },
   {
     icon: Activity,
@@ -103,7 +103,7 @@ const wealth: Part[] = [
     lead: "Watch the market with us.",
     text: "NIFTY, SENSEX and the leading stocks update live on the site, with a full chart and trading terminal.",
     points: ["Live indices", "Sector heat map"],
-    src: img("1590283603385-17ffb3a7f29f", 900),
+    src: img("1535320903710-d993d3d77d29", 900),
     alt: "Candlestick charts on a trading screen",
   },
   {
