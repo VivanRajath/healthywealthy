@@ -5,6 +5,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { X, User, Phone, Mail, CalendarDays, CircleCheck } from "lucide-react";
 import { sendForm } from "@/lib/forms";
 import { Orb } from "./SButton";
+import { DobPicker } from "./DobPicker";
 
 /*
   "Join the 1% club": opens once the visitor has scrolled down past the hero.
@@ -93,13 +94,13 @@ export function JoinPopup() {
     if (!name) next.name = "Enter your name.";
     if (phone.length < 10 || phone.length > 13) next.phone = "Enter a 10 digit mobile number.";
     if (!/^\S+@\S+\.\S+$/.test(email)) next.email = "Enter a valid email, for example you@example.com.";
-    if (!dob) next.dob = "Enter your date of birth.";
+    if (!dob) next.dob = "Choose the day, month and year you were born.";
     else if (dob > today() || dob < "1900-01-01") next.dob = "Check the date of birth.";
     setErrors(next);
     const first = (["name", "phone", "email", "dob"] as const).find((k) => next[k]);
     const el = e.currentTarget;
     if (first) {
-      (el.elements.namedItem(first) as HTMLElement | null)?.focus();
+      (first === "dob" ? document.getElementById("jp-dob") : (el.elements.namedItem(first) as HTMLElement | null))?.focus();
       return;
     }
     setFail("");
@@ -152,7 +153,8 @@ export function JoinPopup() {
             <div className="bm__done" role="status">
               <CircleCheck size={40} strokeWidth={1.4} aria-hidden />
               <Dialog.Title className="bm__title">Welcome, {sent}.</Dialog.Title>
-              <p id="jp-lead">You are in the 1% club. We will be in touch within one working day with how to join the sessions.</p>
+              <p id="jp-lead">You are in the 1% club. We have emailed you a welcome, and we will be in touch within one working day with how to join the sessions.</p>
+              <p className="reg__spam">Not in your inbox? Check your Spam or Promotions folder.</p>
               <Dialog.Close className="btn btn--ghost bm__btn">Done</Dialog.Close>
             </div>
           ) : (
@@ -166,7 +168,24 @@ export function JoinPopup() {
                 {field("name", "Name", User, { autoComplete: "name", placeholder: "Your name" })}
                 {field("phone", "Phone", Phone, { type: "tel", inputMode: "tel", autoComplete: "tel", placeholder: "10 digit number" })}
                 {field("email", "Email", Mail, { type: "email", inputMode: "email", autoComplete: "email", placeholder: "you@example.com" })}
-                {field("dob", "Date of birth", CalendarDays, { type: "date", autoComplete: "bday", min: "1900-01-01", max: today() })}
+                <div className={`bm__field jp__field jp__field--wide${errors.dob ? " has-error" : ""}`}>
+                  <span id="jp-dob-label">Date of birth</span>
+                  <span className="bm__input">
+                    <CalendarDays size={16} aria-hidden />
+                    <DobPicker
+                      id="jp-dob"
+                      className="dob--bare"
+                      invalid={!!errors.dob}
+                      describedBy={errors.dob ? "jp-e-dob" : undefined}
+                      onChange={() => errors.dob && setErrors((e) => ({ ...e, dob: undefined }))}
+                    />
+                  </span>
+                  {errors.dob && (
+                    <em id="jp-e-dob" role="alert">
+                      {errors.dob}
+                    </em>
+                  )}
+                </div>
               </div>
               <input className="reg__hp" type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden />
               {fail && (

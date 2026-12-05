@@ -79,6 +79,7 @@ export function Enquiry() {
   const [picked, setPicked] = useState<string[]>([interests[0]]);
   const [errors, setErrors] = useState<Errors>({});
   const [sent, setSent] = useState<string | null>(null);
+  const [mailed, setMailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [fail, setFail] = useState("");
 
@@ -117,6 +118,7 @@ export function Enquiry() {
       } else setFail(res.error);
       return;
     }
+    setMailed(!!res.emailed);
     setSent(name.split(" ")[0]);
   }
 
@@ -184,6 +186,7 @@ export function Enquiry() {
               <CircleCheck size={40} strokeWidth={1.3} aria-hidden />
               <h3>Thanks, {sent}. Enquiry sent.</h3>
               <p>We will call or message you within one working day with the session link and next steps.</p>
+              {mailed && <p className="reg__spam">We have also emailed you a copy. Not in your inbox? Check your Spam or Promotions folder.</p>}
               <button className="link" type="button" onClick={() => setSent(null)}>
                 Send another enquiry
               </button>

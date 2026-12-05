@@ -918,3 +918,88 @@ a.pg__row:hover {
     font-size: 16px;
   }
 }
+
+/* ---------- Date of birth: day / month / year dropdowns (components/DobPicker.tsx) ---------- */
+.dob {
+  display: grid;
+  grid-template-columns: 0.8fr 1fr 1.1fr;
+  gap: 8px;
+  width: 100%;
+}
+
+.dob select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: calc(48px * var(--k));
+  padding: 0 34px 0 14px;
+  font: calc(16px * var(--k)) var(--sans);
+  color: var(--ink);
+  background: #0a0a0b url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a3a3a3' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: border-color 0.2s;
+  color-scheme: dark;
+}
+
+.dob select:has(option[value=""]:checked) {
+  color: var(--dim);
+}
+
+.dob select option {
+  color: #f4eee4;
+  background: #141416;
+}
+
+.dob select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.dob select[aria-invalid="true"] {
+  border-color: var(--red);
+}
+
+/* Inside the Join popup's underlined field: plain selects, no boxes. */
+.dob--bare {
+  gap: 4px;
+}
+
+.dob--bare select {
+  height: auto;
+  padding: calc(14px * var(--k)) 22px calc(14px * var(--k)) 0;
+  font-size: var(--t-body);
+  background-color: transparent;
+  background-position: right 4px center;
+  border: 0;
+  border-radius: 0;
+}
+
+.dob--bare select[aria-invalid="true"] {
+  border: 0;
+}
+
+/* "Check your spam" hint after a form is sent. */
+.reg__spam {
+  margin: 0;
+  font-size: var(--t-small, 14px);
+  color: var(--muted);
+}
+
+@media (max-width: 560px) {
+  .dob select {
+    padding: 0 26px 0 10px;
+    background-position: right 8px center;
+    font-size: 16px;
+  }
+
+  .dob--bare select {
+    padding-left: 0;
+  }
+}
+
+.jp__field--wide {
+  grid-column: 1 / -1;
+}

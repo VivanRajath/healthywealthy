@@ -7,6 +7,7 @@ import { ease } from "./Motion";
 import { Orb } from "./SButton";
 import { sendForm } from "@/lib/forms";
 import { contact } from "@/lib/contact";
+import { DobPicker } from "./DobPicker";
 
 /*
   Launch day registration (/registration). Saved to the "Launch registrations" sheet, and the
@@ -51,12 +52,12 @@ export function RegistrationForm() {
     const name = v("name"), phone = v("phone"), whatsapp = v("whatsapp"), email = v("email"), dob = v("dob"), place = v("place");
     const next: Errors = {};
     if (name.length < 2) next.name = "Enter your full name.";
-    if (!gender) next.gender = "Choose male or female.";
+    if (!gender) next.gender = "Choose an option.";
     if (!mobileOk(phone)) next.phone = "Enter a 10 digit mobile number.";
     if (same === null) next.whatsapp = "Tell us if this is also your WhatsApp number.";
     else if (!same && !mobileOk(whatsapp)) next.whatsapp = "Enter your 10 digit WhatsApp number.";
     if (!/^\S+@\S+\.\S{2,}$/.test(email)) next.email = "Enter a valid email, for example you@example.com.";
-    if (!dob) next.dob = "Enter your date of birth.";
+    if (!dob) next.dob = "Choose the day, month and year you were born.";
     else if (dob > today() || dob < "1900-01-01") next.dob = "Check the date of birth.";
     if (place.length < 2) next.place = "Enter your city or area.";
     if (!f.get("consent")) next.consent = "Tick the box so we can contact you.";
@@ -123,6 +124,7 @@ export function RegistrationForm() {
             )}{" "}
             Sessions are live every morning at 5:30 am, and we will share the session link with you on WhatsApp.
           </p>
+          {done.emailed && <p className="reg__spam">Not in your inbox in a few minutes? Check your Spam or Promotions folder and mark it &ldquo;Not spam&rdquo;.</p>}
           <a className="btn btn--ghost" href={contact.whatsapp} target="_blank" rel="noopener noreferrer">
             <MessageCircle size={16} aria-hidden /> Message us on WhatsApp
           </a>
@@ -142,7 +144,7 @@ export function RegistrationForm() {
           <fieldset className="field field--wide reg__choice" {...err("gender")}>
             <legend>Gender</legend>
             <div className="interest" role="radiogroup" aria-label="Gender">
-              {["Male", "Female"].map((g, i) => (
+              {["Male", "Female", "Others"].map((g, i) => (
                 <button
                   type="button"
                   key={g}
@@ -202,13 +204,15 @@ export function RegistrationForm() {
             {msg("email")}
           </div>
 
-          <div className="field">
-            <label htmlFor="r-dob">Date of birth</label>
-            <input id="r-dob" data-f="dob" name="dob" type="date" min="1900-01-01" max={today()} autoComplete="bday" {...err("dob")} />
+          <div className="field field--wide">
+            <label id="r-dob-label" htmlFor="r-dob">
+              Date of birth
+            </label>
+            <DobPicker id="r-dob" invalid={!!errors.dob} describedBy={errors.dob ? "r-e-dob" : undefined} onChange={() => clear("dob")} />
             {msg("dob")}
           </div>
 
-          <div className="field">
+          <div className="field field--wide">
             <label htmlFor="r-place">Place</label>
             <input id="r-place" data-f="place" name="place" autoComplete="address-level2" placeholder="City or area" {...err("place")} />
             {msg("place")}

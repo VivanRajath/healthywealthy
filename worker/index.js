@@ -207,7 +207,7 @@ async function api(url) {
   The script's address and a shared secret are Worker secrets (SHEETS_URL, FORM_SECRET),
   so the script cannot be filled with junk by calling it directly.
 */
-const GENDERS = ["Male", "Female"];
+const GENDERS = ["Male", "Female", "Others"];
 const INTERESTS = ["Daily yoga sessions", "Copy-trading", "30 day challenge", "Both health and wealth"];
 const SOURCES = ["Registration page", "Join popup"];
 
@@ -233,7 +233,7 @@ function checkForm(type, d) {
     const name = clean(d.name);
     if (name.length < 2) return bad("name", "Enter your full name.");
     const gender = GENDERS.includes(d.gender) ? d.gender : "";
-    if (full && !gender) return bad("gender", "Choose male or female.");
+    if (full && !gender) return bad("gender", "Choose an option.");
     const phone = mobile(d.phone);
     if (!phone) return bad("phone", "Enter a 10 digit mobile number.");
     const same = d.whatsappSame !== false;
