@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { HeartPulse, Coins } from "lucide-react";
+import { useClubDay } from "@/lib/launch";
 import { useMode } from "./ModeProvider";
 import { useMarket } from "./MarketProvider";
 import { Orb } from "./SButton";
@@ -378,12 +379,11 @@ export function Hero() {
   const { mode, setMode } = useMode();
   const canvas = useRef<HTMLCanvasElement>(null);
   const engine = useRef<Engine | null>(null);
-  const [day, setDay] = useState(1);
+  const day = useClubDay();
 
   useEffect(() => {
     trackPointer();
     engine.current = createParticles(canvas.current!, document.documentElement.dataset.mode === "wealth" ? "wealth" : "health");
-    setDay(Math.min(new Date().getDate(), 30));
     return () => engine.current?.destroy();
   }, []);
 
@@ -405,7 +405,15 @@ export function Hero() {
           <p className="pill">
             <span className="live-dot" aria-hidden />
             <span>
-              Day <b>{day}</b>, 1,240 joined today’s session
+              {day > 0 ? (
+                <>
+                  Day <b>{day}</b>, live every morning at 5:30 am
+                </>
+              ) : (
+                <>
+                  Day <b>1</b> starts 6 December, 5:30 am
+                </>
+              )}
             </span>
           </p>
           <h1 className="h1">

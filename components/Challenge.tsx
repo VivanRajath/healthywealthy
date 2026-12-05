@@ -5,6 +5,7 @@ import { animate, motion, useInView, useReducedMotion } from "framer-motion";
 import { Crown, Flame, Trophy } from "lucide-react";
 import { ease } from "./Motion";
 import { Orb } from "./SButton";
+import { useClubDay, challengeDay } from "@/lib/launch";
 
 /* Placeholder leaderboard. Replace with real member data from the backend. */
 const month = [
@@ -25,21 +26,8 @@ const allTime = [
   { name: "Karan V.", city: "Delhi", streak: 120, consistency: 86, side: "Both" },
 ];
 
-const winners = [
-  { month: "November", theme: "Mobility month", name: "Leela N." },
-  { month: "October", theme: "Breath and focus", name: "Sanjay K." },
-  { month: "September", theme: "Strength month", name: "Rohit M." },
-];
-
-/* Days 1 to 30 of the current challenge. Today is day 14, two days missed. */
-const TODAY = 14;
-const MISSED = new Set([5, 9]);
-
-const stats = [
-  { label: "Current streak", to: 12, suffix: "" },
-  { label: "Best streak", to: 21, suffix: "" },
-  { label: "Consistency", to: 86, suffix: "%" },
-];
+/* The club launched on 6 December 2026, so there are no past winners yet. Add them here as months finish. */
+const winners: { month: string; theme: string; name: string }[] = [];
 
 const initials = (n: string) =>
   n
@@ -54,7 +42,10 @@ function Count({ to, suffix }: { to: number; suffix: string }) {
   const reduce = useReducedMotion();
   const [v, setV] = useState(to);
   useEffect(() => {
-    if (!inView || reduce) return;
+    if (!inView || reduce) {
+      setV(to);
+      return;
+    }
     const c = animate(0, to, { duration: 1.3, ease, onUpdate: (n) => setV(Math.round(n)) });
     return () => c.stop();
   }, [inView, reduce, to]);
@@ -69,7 +60,16 @@ function Count({ to, suffix }: { to: number; suffix: string }) {
 export function Challenge() {
   const [board, setBoard] = useState<"month" | "all">("month");
   const reduce = useReducedMotion();
-  const rows = board === "month" ? month : allTime;
+  // Counts follow the launch date: day 1 is 6 December 2026. Placeholder streaks never exceed the days so far.
+  const club = useClubDay();
+  const TODAY = challengeDay(club);
+  const cap = (list: typeof month, max: number) => list.map((r) => ({ ...r, streak: Math.min(r.streak, Math.max(max, 1)) }));
+  const rows = board === "month" ? cap(month, TODAY) : cap(allTime, club);
+  const stats = [
+    { label: "Current streak", to: TODAY, suffix: "" },
+    { label: "Best streak", to: TODAY, suffix: "" },
+    { label: "Consistency", to: TODAY ? 100 : 0, suffix: "%" },
+  ];
   const days = useRef<HTMLOListElement>(null);
   const daysIn = useInView(days, { once: true, margin: "-15% 0px" });
 
@@ -93,9 +93,9 @@ export function Challenge() {
                 Join the challenge <Orb />
               </a>
             </div>
-            <ol ref={days} className={`dots${daysIn || reduce ? " is-in" : ""}`} aria-label={`Day ${TODAY} of 30, ${MISSED.size} days missed`}>
+            <ol ref={days} className={`dots${daysIn || reduce ? " is-in" : ""}`} aria-label={TODAY ? `Day ${TODAY} of 30` : "Starts 6 December"}>
               {Array.from({ length: 30 }, (_, i) => i + 1).map((d) => {
-                const state = d > TODAY ? "" : d === TODAY ? "today" : MISSED.has(d) ? "off" : "on";
+                const state = d > TODAY ? "" : d === TODAY ? "today" : "on";
                 return (
                   <li key={d} className={state} style={{ transitionDelay: `${d * 22}ms` }}>
                     {d}
@@ -107,10 +107,6 @@ export function Challenge() {
               <span>
                 <i className="k k--on" />
                 Attended
-              </span>
-              <span>
-                <i className="k k--off" />
-                Missed
               </span>
               <span>
                 <i className="k k--today" />
@@ -166,12 +162,19 @@ export function Challenge() {
             </ol>
             <p className="label">Past monthly winners</p>
             <ul className="winners">
-              {winners.map((w) => (
-                <li key={w.month}>
+              {winners.length ? (
+                winners.map((w) => (
+                  <li key={w.month}>
+                    <Trophy size={15} strokeWidth={1.7} aria-hidden />
+                    <b>{w.name}</b> {w.month}, {w.theme}
+                  </li>
+                ))
+              ) : (
+                <li>
                   <Trophy size={15} strokeWidth={1.7} aria-hidden />
-                  <b>{w.name}</b> {w.month}, {w.theme}
+                  The first winner is announced in January 2027.
                 </li>
-              ))}
+              )}
             </ul>
           </div>
         </div>

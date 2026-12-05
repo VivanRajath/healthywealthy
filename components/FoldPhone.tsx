@@ -51,7 +51,7 @@ const story: Record<
         icon: "14",
         title: "30 day challenge",
         when: "5:25",
-        text: "Day 14. Keep your streak going.",
+        text: "Day 1. Start your streak today.",
       },
     ],
     live: "Live now: yoga and breathwork",

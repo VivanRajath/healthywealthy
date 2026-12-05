@@ -2326,9 +2326,9 @@ html.is-ready .hero__switch {
 }
 
 .foot__word {
-  font: 400 clamp(160px, 30vw, calc(440px * var(--k))) / 0.8 var(--serif);
+  font: 400 clamp(88px, 13vw, calc(200px * var(--k))) / 0.82 var(--serif);
   letter-spacing: -0.06em;
-  margin: calc(80px * var(--k)) 0 0;
+  margin: calc(44px * var(--k)) 0 calc(8px * var(--k));
   background: linear-gradient(180deg, #f2efe9 0%, rgba(242, 239, 233, 0.04) 92%);
   -webkit-background-clip: text;
   background-clip: text;
@@ -2338,6 +2338,7 @@ html.is-ready .hero__switch {
 
 .foot__row {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 16px;
@@ -2750,4 +2751,20 @@ html.is-ready .hero__switch {
     opacity: 1;
     transform: translate(-50%, 0);
   }
+}
+
+/* Footer credit: who built the site. */
+.foot__credit {
+  color: #bdb9b2;
+  transition: color 0.25s;
+}
+
+.foot__credit b {
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.foot__credit:hover,
+.foot__credit:hover b {
+  color: var(--accent);
 }

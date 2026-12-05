@@ -91,3 +91,9 @@ The risk line lives in one place: `riskLine` in `lib/content.ts`. It appears und
 - `public/.well-known/security.txt` tells people how to report a security problem.
 - The API in `worker/index.js` only answers GET and HEAD, rejects oversized query strings, only serves Indian listings (so it is not an open proxy) and is rate limited to 120 requests a minute per visitor (`ratelimits` in `wrangler.jsonc`). A normal open tab makes about 6 a minute.
 - Load: pages and files are served from Cloudflare's edge in every region, which already balances visitors across data centres and scales on its own. Market data is cached at the edge, visitors asking for the same thing at once share one upstream call, Yahoo's two hosts are balanced with a 5 second timeout and failover, and if Yahoo is down the last good prices (kept for a day) are served instead of an error.
+
+## Launch
+
+- The club launches on 6 December 2026. `lib/launch.ts` holds the date; "Day N" in the hero and the 30 day challenge are counted from it in India time, in the visitor's browser. Before launch the hero reads "Day 1 starts 6 December".
+- Placeholder leaderboard streaks never exceed the days since launch. Past winners show "The first winner is announced in January 2027" until entries are added to `winners` in `components/Challenge.tsx`. The challenge theme label ("December theme") is set by hand there too.
+- Pages: `/blogs` (empty for now) and a custom 404 page (`app/not-found.tsx`, exported as `404.html`, which Cloudflare serves for unknown URLs).
