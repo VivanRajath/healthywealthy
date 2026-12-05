@@ -101,5 +101,5 @@ The risk line lives in one place: `riskLine` in `lib/content.ts`. It appears und
 ## Forms and Google Sheets
 
 - `/registration` (launch day registration, not in the menu, hidden from search; `/resgitration` redirects to it), the Join popup and the enquiry form all post to `/api/form` on the Worker. The Worker checks every field, blocks other sites and spam, rate limits (6 a minute per visitor) and forwards to a Google Apps Script.
-- The script (`google/forms.gs`) writes to sheet 1 "Registrations" and sheet 2 "Enquiries" and emails a reply with a banner from contact@healthywealthy.club. Setup steps: `google/README.md`.
+- The script (`google/forms.gs`) writes each form to its own sheet ("Launch registrations", "Enquiries", "Join popup") and emails a reply with a banner from contact@healthywealthy.club. Setup steps: `google/README.md`.
 - Until the Worker secrets `SHEETS_URL` and `FORM_SECRET` are set, the forms show "We could not save this just now" with a WhatsApp link instead of pretending to send.

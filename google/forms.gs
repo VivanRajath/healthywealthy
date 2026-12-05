@@ -6,8 +6,9 @@
  * google/README.md. The website never calls this directly: the site's Cloudflare Worker checks
  * each entry and forwards it here with a shared secret.
  *
- *   Sheet 1 "Registrations": the launch registration page and the Join the 1% club popup.
- *   Sheet 2 "Enquiries":     the enquiry form on the home page.
+ *   Sheet 1 "Launch registrations": the /registration page.
+ *   Sheet 2 "Enquiries":            the enquiry form on the home page.
+ *   Sheet 3 "Join popup":           the "Join the 1% club" popup.
  */
 
 var FROM = "contact@healthywealthy.club";
@@ -17,17 +18,24 @@ var BANNER = SITE + "/brand/email-banner.png";
 var WHATSAPP = "https://wa.me/919513012911";
 var PHONE = "+91 95130 12911";
 var TZ = "Asia/Kolkata";
-// The forms spreadsheet. Named here so the script works whether or not it was created from
-// inside the sheet (a script made at script.google.com has no "active" spreadsheet).
-var SHEET_ID = "1e2McHYHGNW7eG6aImwTZAcDfKZ7axaSVYPUbm0nwCCc";
+// Which spreadsheet to write to. Best: create the script from inside the sheet
+// (Extensions > Apps Script) and leave this alone. If the script was made separately at
+// script.google.com, add a Script property SHEET_ID with the ID from the sheet's address
+// (the long part between /d/ and /edit).
+function book() {
+  var id = PropertiesService.getScriptProperties().getProperty("SHEET_ID");
+  var ss = id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) throw new Error("No spreadsheet: create the script from the sheet, or set the SHEET_ID script property.");
+  return ss;
+}
 
 var SHEETS = {
-  registration: {
-    name: "Registrations",
+  launch: {
+    name: "Launch registrations",
     index: 0,
-    headers: ["Submitted (IST)", "Source", "Name", "Gender", "Mobile", "WhatsApp", "Email", "Date of birth", "Place", "Email sent"],
+    headers: ["Submitted (IST)", "Name", "Gender", "Mobile", "WhatsApp", "Email", "Date of birth", "Place", "Email sent"],
     row: function (d) {
-      return [d.source, d.name, d.gender, d.phone, d.whatsapp, d.email, d.dob, d.place];
+      return [d.name, d.gender, d.phone, d.whatsapp, d.email, d.dob, d.place];
     },
   },
   enquiry: {
@@ -38,7 +46,22 @@ var SHEETS = {
       return [d.name, d.phone, d.email, d.interests, d.message];
     },
   },
+  popup: {
+    name: "Join popup",
+    index: 2,
+    headers: ["Submitted (IST)", "Name", "Mobile", "Email", "Date of birth", "Email sent"],
+    row: function (d) {
+      return [d.name, d.phone, d.email, d.dob];
+    },
+  },
 };
+
+/* The website sends "registration" (with a source) or "enquiry"; pick the sheet for it. */
+function sheetKey(type, d) {
+  if (type === "enquiry") return "enquiry";
+  if (type === "registration") return d.source === "Join popup" ? "popup" : "launch";
+  return null;
+}
 
 function doPost(e) {
   var lock = LockService.getScriptLock();
@@ -47,9 +70,9 @@ function doPost(e) {
     var secret = PropertiesService.getScriptProperties().getProperty("FORM_SECRET");
     if (!secret || body.secret !== secret) return reply({ ok: false, error: "unauthorised" });
 
-    var conf = SHEETS[body.type];
-    if (!conf) return reply({ ok: false, error: "unknown form" });
     var d = body.data || {};
+    var conf = SHEETS[sheetKey(body.type, d)];
+    if (!conf) return reply({ ok: false, error: "unknown form" });
 
     lock.waitLock(20000);
     var sheet = sheetFor(conf);
@@ -82,7 +105,7 @@ function doPost(e) {
 
 /* Finds the tab by name, creating it (with a bold, frozen header row) the first time. */
 function sheetFor(conf) {
-  var ss = SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
+  var ss = book();
   var sheet = ss.getSheetByName(conf.name);
   if (!sheet) {
     var all = ss.getSheets();
@@ -105,7 +128,9 @@ function sheetFor(conf) {
 }
 
 function SHEETS_NAMES() {
-  return [SHEETS.registration.name, SHEETS.enquiry.name];
+  return Object.keys(SHEETS).map(function (k) {
+    return SHEETS[k].name;
+  });
 }
 
 /* Never let a value be read as a formula. */
@@ -205,10 +230,11 @@ function esc(s) {
 
 /* ---------------- Setup helpers (run once from the editor) ---------------- */
 
-/** Creates the two tabs with headers. Run once after pasting the script. */
+/** Creates the three tabs with headers. Run once after pasting the script. */
 function setupSheets() {
-  sheetFor(SHEETS.registration);
+  sheetFor(SHEETS.launch);
   sheetFor(SHEETS.enquiry);
+  sheetFor(SHEETS.popup);
 }
 
 /** Sends both reply emails to yourself, to check the design and the sender address. */

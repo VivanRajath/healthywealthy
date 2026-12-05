@@ -11,7 +11,7 @@ import { Orb } from "./SButton";
   It asks for name, phone, email and date of birth. Closing it keeps it away for a week;
   joining keeps it away for good (per browser).
 
-  Saved to the "Registrations" sheet with source "Join popup" (lib/forms.ts, worker/index.js, google/forms.gs).
+  Saved to the "Join popup" sheet (lib/forms.ts, worker/index.js, google/forms.gs).
 */
 
 const KEY = "hw-join";

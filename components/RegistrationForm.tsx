@@ -9,7 +9,7 @@ import { sendForm } from "@/lib/forms";
 import { contact } from "@/lib/contact";
 
 /*
-  Launch day registration (/registration). Saved to the "Registrations" sheet, and the
+  Launch day registration (/registration). Saved to the "Launch registrations" sheet, and the
   person gets a welcome email from contact@healthywealthy.club (google/forms.gs).
 */
 
