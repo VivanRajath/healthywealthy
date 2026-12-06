@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUpRight, CircleCheck, Mail, MessageCircle, Phone, Camera, Play, Briefcase, AtSign } from "lucide-react";
+import { ArrowUpRight, CircleCheck, Mail, MessageCircle, Phone, Camera } from "lucide-react";
 import { ease } from "./Motion";
 import { Orb } from "./SButton";
 import { clamp, debounce, fitCanvas, onVisible, pointer, prefersReduced, trackPointer } from "@/lib/fx";
@@ -11,13 +11,10 @@ import { sendForm } from "@/lib/forms";
 
 const interests = ["Daily yoga sessions", "Copy-trading", "30 day challenge", "Both health and wealth"];
 
-/* Replace the hrefs with the client's real handles. */
+/* Only the channels the club runs for now; add YouTube or others here when they start. */
 const socials = [
-  { label: "Instagram", icon: Camera, href: "#" },
-  { label: "YouTube", icon: Play, href: "#" },
+  { label: "Instagram", icon: Camera, href: contact.instagram },
   { label: "WhatsApp", icon: MessageCircle, href: contact.whatsapp },
-  { label: "LinkedIn", icon: Briefcase, href: "#" },
-  { label: "X", icon: AtSign, href: "#" },
 ];
 
 type Errors = Partial<Record<"name" | "phone" | "email" | "consent", string>>;
