@@ -1390,6 +1390,11 @@ html.is-ready .hero__switch {
   position: relative;
 }
 
+/* The glow floats behind the content; it must not take up space. */
+.session > .session__glow {
+  position: absolute;
+}
+
 .session__time {
   font: 400 calc(112px * var(--k)) / 1 var(--serif);
   letter-spacing: -0.04em;
@@ -2798,4 +2803,113 @@ html.is-ready .hero__switch {
 .foot__credit:hover,
 .foot__credit:hover b {
   color: var(--accent);
+}
+
+/* ---------- Phones: a shorter page ----------
+   Side switch and the facts share one row, the pinned scenes scroll for less, and
+   sections sit closer together. */
+@media (max-width: 640px) {
+  .hero__wrap {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 28px 16px;
+    min-height: calc(100svh - 140px);
+  }
+
+  .hero__text {
+    grid-column: 1 / -1;
+  }
+
+  .hero__switch {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: center;
+  }
+
+  /* Icons only here; the names are still read out, and the nav has the same switch. */
+  .hero__switch .seg {
+    font-size: 0;
+    gap: 0;
+    padding: 10px 13px;
+  }
+
+  .hero__facts {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: center;
+    flex-wrap: nowrap;
+    gap: 18px;
+  }
+
+  .hero__facts dt {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .hero__facts dd {
+    font-size: 20px;
+    white-space: nowrap;
+  }
+
+  .hero__facts small {
+    display: block;
+    margin: 3px 0 0;
+    font-size: 11px;
+  }
+
+  .section,
+  .closing {
+    padding: 64px 0;
+  }
+
+  .hero {
+    padding-bottom: 0;
+  }
+
+  .math {
+    height: 190vh;
+  }
+
+  .math__pin {
+    padding-top: 74px;
+  }
+
+  /* Health points: icon beside the title, less padding. */
+  .feats li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 14px;
+    padding: 20px;
+  }
+
+  .feats__icon {
+    grid-row: span 2;
+    width: 36px;
+    height: 36px;
+    margin: 0;
+  }
+
+  .feats h3 {
+    font-size: 17px;
+    margin-bottom: 4px;
+  }
+
+  .feats p {
+    font-size: 15px;
+  }
+
+  .session {
+    padding: 24px;
+  }
+
+  .fold {
+    height: 250vh;
+  }
+
+}
+
+/* The narrowest phones: the Wealth side drops its third fact to keep one row. */
+@media (max-width: 400px) {
+  .hero__facts div:nth-child(3) {
+    display: none;
+  }
 }

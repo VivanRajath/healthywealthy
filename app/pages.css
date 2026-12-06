@@ -996,7 +996,9 @@ a.pg__row:hover {
   }
 
   .dob--bare select {
-    padding-left: 0;
+    height: 48px;
+    padding: 0 20px 0 0;
+    background-position: right 2px center;
   }
 }
 

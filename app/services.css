@@ -545,3 +545,19 @@
     opacity: 1;
   }
 }
+
+/* Phones: shorter Inside the habit (each part about half a screen, not a whole one). */
+@media (max-width: 640px) {
+  .ix {
+    padding-top: 64px;
+  }
+
+  .ix__group {
+    padding: 5svh 0 3svh;
+  }
+
+  .ix__part {
+    min-height: 0;
+    padding: 20px 0 9svh;
+  }
+}
