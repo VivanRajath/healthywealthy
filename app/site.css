@@ -2505,19 +2505,6 @@ html.is-ready .hero__switch {
     gap: 20px;
   }
 
-  .classes-grid,
-  .quotes,
-  .feats,
-  .steps,
-  .figures {
-    grid-template-columns: 1fr;
-  }
-
-  .figures div + div {
-    padding-left: 0;
-    border-left: 0;
-  }
-
   .dots {
     gap: 6px;
   }
@@ -2873,28 +2860,78 @@ html.is-ready .hero__switch {
     padding-top: 74px;
   }
 
-  /* Health points: icon beside the title, less padding. */
+  /* Live classes, joining fee, profit share: three across. */
+  .figures div {
+    padding: 16px 10px 0 0;
+  }
+
+  .figures div + div {
+    padding-left: 12px;
+  }
+
+  .figures dt {
+    font-size: 11px;
+    line-height: 1.3;
+  }
+
+  .figures dd {
+    font-size: 34px;
+  }
+
+  /* Copy-trading steps: two across, number above the title. */
+  .steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .step {
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px 14px;
+  }
+
+  .step__n {
+    width: 28px;
+    height: 28px;
+    font-size: 12px;
+  }
+
+  .step h3 {
+    font-size: 15px;
+    line-height: 1.25;
+    margin: 0 0 6px;
+  }
+
+  .step p {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  /* Health points: two across, compact. */
   .feats li {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    column-gap: 14px;
-    padding: 20px;
+    padding: 16px 14px;
   }
 
   .feats__icon {
-    grid-row: span 2;
-    width: 36px;
-    height: 36px;
-    margin: 0;
+    width: 32px;
+    height: 32px;
+    margin-bottom: 12px;
+  }
+
+  .feats__icon svg {
+    width: 16px;
+    height: 16px;
   }
 
   .feats h3 {
-    font-size: 17px;
-    margin-bottom: 4px;
+    font-size: 15px;
+    line-height: 1.25;
+    margin-bottom: 6px;
   }
 
   .feats p {
-    font-size: 15px;
+    font-size: 13px;
+    line-height: 1.45;
   }
 
   .session {
