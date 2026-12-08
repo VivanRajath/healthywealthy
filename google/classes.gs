@@ -11,7 +11,8 @@
  *   Cancellations  one row per cancelled day: date, class ID (or All), reason
  * Tabs the website fills in (view only):
  *   Class bookings, Nightly schedule, Class reminders (before every <class>),
- *   Attendance (who opened a join link: the leaderboard's source), Email log
+ *   Attendance (who opened a join link: the leaderboard's source) plus one
+ *   "<Class> attendance" tab per class, made on its first attendee, Email log
  *
  * The website reads the timetable from here every 2 minutes, so edits show up on the site and
  * in the emails within about 2 minutes. Pausing a class hides it on the site, closes booking,
@@ -28,7 +29,7 @@ var CLASS_TABS = {
   },
   subs: { name: "Nightly schedule", headers: ["ID", "Since (IST)", "Name", "Email", "Phone", "Place", "Status"] },
   csubs: { name: "Class reminders", headers: ["ID", "Since (IST)", "Name", "Email", "Phone", "Place", "Class", "Status"] },
-  attendance: { name: "Attendance", headers: ["Joined (IST)", "Name", "Email", "Phone", "Class", "Session", "Came from"] },
+  attendance: { name: "Attendance", headers: ["Date", "Time", "Class", "Teacher", "Name", "Email", "Phone", "Joined at (IST)", "Came from"] },
   log: { name: "Email log", headers: ["Time (IST)", "To", "Type", "Booking or subscriber ID", "Result", "Detail"] },
 };
 
@@ -76,7 +77,10 @@ function handleClass(type, d) {
     } else if (type === "classsub") {
       upsertClassSub_(d);
     } else if (type === "attendance") {
-      appendClassRow_(CLASS_TABS.attendance, [d.at, d.name, d.email, d.phone, d.cls, d.session, d.via]);
+      // Everyone in "Attendance", and each class in its own tab, like "Yoga attendance".
+      var att = [d.date, d.time, d.cls, d.teacher, d.name, d.email, d.phone, d.at, d.via];
+      appendClassRow_(CLASS_TABS.attendance, att);
+      appendClassRow_({ name: String(d.cls).replace(/[\[\]*?\/\:]/g, " ").trim() + " attendance", headers: CLASS_TABS.attendance.headers }, att);
     } else if (type === "emaillog") {
       appendClassRow_(CLASS_TABS.log, [d.at, d.to, d.type, d.ref, d.result, d.detail]);
     }

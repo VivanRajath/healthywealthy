@@ -428,7 +428,7 @@ async function attend(env, ctx, p, cls, s, via) {
     .bind(at, p.email, p.name || "", p.phone || "", s.slug, cls.name, s.key, via)
     .run();
   if (r && r.meta && r.meta.changes === 0) return;
-  mirror(env, ctx, "attendance", { at, name: p.name || "", email: p.email, phone: p.phone || "", cls: cls.name, session: `${dayLabel(s.date)}, ${clock(s.time)}`, via });
+  mirror(env, ctx, "attendance", { at, date: s.date, time: clock(s.time), cls: cls.name, teacher: cls.teacher || "", name: p.name || "", email: p.email, phone: p.phone || "", via });
 }
 
 /* ---------------- Pages: /join/... and /unsubscribe/... ---------------- */

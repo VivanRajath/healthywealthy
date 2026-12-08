@@ -91,7 +91,7 @@ The class booking system uses a second script file, `google/classes.gs`, in the 
 | Schedule | One row per class time. **Days**: `Daily`, `Mon to Sat`, `Tue, Thu, Sat`, `Weekdays` or `Weekends`. **Time**: 24 hour India time, like `05:30` or `17:15`. Moving a time emails people booked on the old time. |
 | Cancellations | One row per day off: date, class ID (or `All`), and a reason that goes in the email. |
 
-**Tabs the website fills in (look, don't edit):** Class bookings (status goes Booked, Link sent, Reminded, Joined, or Cancelled), Nightly schedule (who gets the 9 pm email), Class reminders (who gets the link before every session of one class), Attendance (everyone who opened a join link, with name and class: the source for the leaderboard), Email log (every email, and whether it was sent).
+**Tabs the website fills in (look, don't edit):** Class bookings (status goes Booked, Link sent, Reminded, Joined, or Cancelled), Nightly schedule (who gets the 9 pm email), Class reminders (who gets the link before every session of one class), Attendance (everyone who opened a join link: date, time, class, teacher, name, email, phone; the source for the leaderboard), one "Yoga attendance", "Zumba attendance" and so on tab per class (each appears on that class's first attendee), Email log (every email, and whether it was sent).
 
 **Adding a new class:** add it to Classes and Schedule and it can be booked straight away from the class times, but a new class also needs a page on the website with its photos and description. Send the details to the developer for that. Run **Update the class dropdowns** after adding one.
 
