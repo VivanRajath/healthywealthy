@@ -10,7 +10,8 @@
  *   Schedule       one row per time: class ID, days ("Mon to Sat", "Tue, Thu, Sat", "Daily"), time ("05:30")
  *   Cancellations  one row per cancelled day: date, class ID (or All), reason
  * Tabs the website fills in (view only):
- *   Class bookings, Nightly schedule, Email log
+ *   Class bookings, Nightly schedule, Class reminders (before every <class>),
+ *   Attendance (who opened a join link: the leaderboard's source), Email log
  *
  * The website reads the timetable from here every 2 minutes, so edits show up on the site and
  * in the emails within about 2 minutes. Pausing a class hides it on the site, closes booking,
@@ -26,6 +27,8 @@ var CLASS_TABS = {
     headers: ["Booking ID", "Booked at (IST)", "Name", "Phone", "Email", "Place", "Class", "Session", "Status", "Nightly schedule"],
   },
   subs: { name: "Nightly schedule", headers: ["ID", "Since (IST)", "Name", "Email", "Phone", "Place", "Status"] },
+  csubs: { name: "Class reminders", headers: ["ID", "Since (IST)", "Name", "Email", "Phone", "Place", "Class", "Status"] },
+  attendance: { name: "Attendance", headers: ["Joined (IST)", "Name", "Email", "Phone", "Class", "Session", "Came from"] },
   log: { name: "Email log", headers: ["Time (IST)", "To", "Type", "Booking or subscriber ID", "Result", "Detail"] },
 };
 
@@ -40,7 +43,7 @@ function classBook() {
   return id ? SpreadsheetApp.openById(id.trim()) : book();
 }
 
-var CLASS_TYPES = { timetable: 1, booking: 1, subscriber: 1, status: 1, emaillog: 1 };
+var CLASS_TYPES = { timetable: 1, booking: 1, subscriber: 1, classsub: 1, attendance: 1, status: 1, emaillog: 1 };
 
 var DEFAULT_CLASSES = [
   ["yoga", "Yoga", "Active", "", "", 60, ""],
@@ -70,6 +73,10 @@ function handleClass(type, d) {
       upsertSubscriber_(d);
     } else if (type === "status") {
       setStatuses_(d || []);
+    } else if (type === "classsub") {
+      upsertClassSub_(d);
+    } else if (type === "attendance") {
+      appendClassRow_(CLASS_TABS.attendance, [d.at, d.name, d.email, d.phone, d.cls, d.session, d.via]);
     } else if (type === "emaillog") {
       appendClassRow_(CLASS_TABS.log, [d.at, d.to, d.type, d.ref, d.result, d.detail]);
     }
@@ -156,6 +163,17 @@ function upsertSubscriber_(d) {
   }
 }
 
+function upsertClassSub_(d) {
+  var sh = classSheet_(CLASS_TABS.csubs);
+  var row = findRow_(sh, d.id);
+  if (row) {
+    sh.getRange(row, 8).setValue(safe(d.status));
+    if (d.name) sh.getRange(row, 3, 1, 4).setValues([[d.name, d.email, d.phone, d.place].map(safe)]);
+  } else {
+    sh.appendRow([d.id, d.at, d.name, d.email, d.phone, d.place, d.cls, d.status].map(safe));
+  }
+}
+
 /* ---------------- Setup (run once from the editor) ---------------- */
 
 /** Creates the class tabs, fills in the current timetable, and adds dropdowns and greying. */
@@ -165,7 +183,7 @@ function setupClasses() {
   var schedule = classSheet_(CLASS_TABS.schedule);
   if (schedule.getLastRow() === 1) schedule.getRange(2, 1, DEFAULT_SCHEDULE.length, 4).setValues(DEFAULT_SCHEDULE);
   var cancel = classSheet_(CLASS_TABS.cancel);
-  ["bookings", "subs", "log"].forEach(function (k) { classSheet_(CLASS_TABS[k]); });
+  ["bookings", "subs", "csubs", "attendance", "log"].forEach(function (k) { classSheet_(CLASS_TABS[k]); });
 
   // Status: Active or Paused.
   classes.getRange("C2:C").setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(["Active", "Paused"], true).setAllowInvalid(false).build());
@@ -186,6 +204,7 @@ function setupClasses() {
   grey(classes, "A2:G", '=$C2="Paused"');
   grey(classSheet_(CLASS_TABS.bookings), "A2:J", '=LEFT($I2,9)="Cancelled"');
   grey(classSheet_(CLASS_TABS.subs), "A2:G", '=$G2="Unsubscribed"');
+  grey(classSheet_(CLASS_TABS.csubs), "A2:H", '=$H2="Unsubscribed"');
   Logger.log("Class tabs are ready in: " + classBook().getUrl());
 }
 

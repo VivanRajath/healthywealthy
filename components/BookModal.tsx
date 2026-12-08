@@ -28,10 +28,11 @@ export function BookModal({ open, onClose, slug, session }: { open: boolean; onC
   const sessions = useMemo(() => upcoming(t, now, { slug }).slice(0, 14), [t, now, slug]);
   const [pick, setPick] = useState("");
   const [daily, setDaily] = useState(false);
+  const [every, setEvery] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
   const [fail, setFail] = useState("");
-  const [done, setDone] = useState<null | { mode: "link" | "confirm"; again: boolean; email: string; s: Session; remindAt?: number }>(null);
+  const [done, setDone] = useState<null | { mode: "link" | "confirm"; again: boolean; email: string; s: Session; remindAt?: number; every: boolean }>(null);
   const form = useRef<HTMLFormElement>(null);
   const opener = useRef<HTMLElement | null>(null);
 
@@ -67,10 +68,10 @@ export function BookModal({ open, onClose, slug, session }: { open: boolean; onC
     if (first) return form.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
 
     setBusy(true);
-    const res = await sendForm("booking", { slug, session: chosen!.key, name, phone, email, place, daily }, v("website"));
+    const res = await sendForm("booking", { slug, session: chosen!.key, name, phone, email, place, daily, every }, v("website"));
     setBusy(false);
     if (res.ok) {
-      setDone({ mode: res.mode === "link" ? "link" : "confirm", again: !!res.again, email, s: chosen!, remindAt: res.remindAt });
+      setDone({ mode: res.mode === "link" ? "link" : "confirm", again: !!res.again, email, s: chosen!, remindAt: res.remindAt, every });
       return;
     }
     if (res.field && order.includes(res.field as Field)) {
@@ -140,6 +141,7 @@ export function BookModal({ open, onClose, slug, session }: { open: boolean; onC
                   </>
                 )}
               </p>
+              {done.every && <p>You will also get the link 30 minutes before every {name} class. Each email has a link to stop them.</p>}
               <p className="reg__spam">Not in your inbox in a few minutes? Check your Spam or Promotions folder.</p>
               <Dialog.Close className="btn btn--ghost bm__btn">Done</Dialog.Close>
             </div>
@@ -195,8 +197,12 @@ export function BookModal({ open, onClose, slug, session }: { open: boolean; onC
               </div>
 
               <label className="bk__daily">
+                <input type="checkbox" checked={every} onChange={(e) => setEvery(e.target.checked)} />
+                <span>Email me the link 30 minutes before every {name} class</span>
+              </label>
+              <label className="bk__daily bk__daily--next">
                 <input type="checkbox" checked={daily} onChange={(e) => setDaily(e.target.checked)} />
-                <span>Send me the class schedule every night at 9 pm</span>
+                <span>Send me the full class schedule every night at 9 pm</span>
               </label>
 
               <input className="reg__hp" type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden />

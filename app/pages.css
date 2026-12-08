@@ -1056,3 +1056,7 @@ a.pg__row:hover {
     font-size: 16px;
   }
 }
+
+.bk__daily--next {
+  margin-top: 10px;
+}

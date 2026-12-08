@@ -246,6 +246,7 @@ function bookingEmail(kind, b, s, cls, now, extra = {}) {
     ["Length", cls && `${cls.duration} min, live on Google Meet`],
   ];
   const unsub = unsubUrl(b.token);
+  const every = extra.every ? ` From now on we will also email you the link 30 minutes before every ${esc(cls ? cls.name : b.class_name)} class.` : "";
   if (kind === "link") {
     const live = now >= s.start;
     return {
@@ -254,7 +255,7 @@ function bookingEmail(kind, b, s, cls, now, extra = {}) {
       intro: live ? "The class has started. Tap below to join on Google Meet." : `${esc(cls.name)} starts at <b>${clock(s.time)}</b>. Tap below to join on Google Meet.`,
       rows,
       button: { label: `Join ${cls.name}`, href: joinUrl(b.token) },
-      note: "The link opens 15 minutes before the class and works until it ends.",
+      note: "The link opens 15 minutes before the class and works until it ends." + every,
       unsub,
     };
   }
@@ -263,7 +264,7 @@ function bookingEmail(kind, b, s, cls, now, extra = {}) {
     return {
       subject: `You're booked: ${cls.name}, ${when(s, now)}`,
       heading: `You're booked, ${esc(first)}.`,
-      intro: `We will email your join link at <b>${r}</b>, 30 minutes before the class.`,
+      intro: `We will email your join link at <b>${r}</b>, 30 minutes before the class.${every}`,
       rows,
       note: "Not in your inbox when it's time? Check your Spam or Promotions folder.",
       unsub,
@@ -316,7 +317,7 @@ function checkBooking(d) {
   const slug = slugify(d.slug);
   const session = String(d.session || "");
   if (!slug || !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(session)) return bad("session", "Choose a class time.");
-  return { data: { name, phone, email, place, slug, session, daily: d.daily === true } };
+  return { data: { name, phone, email, place, slug, session, daily: d.daily === true, every: d.every === true } };
 }
 
 export async function book(d, env, ctx) {
@@ -364,7 +365,7 @@ export async function book(d, env, ctx) {
   }
 
   const kind = soon ? "link" : "confirm";
-  const mailed = await mailBooking(env, ctx, kind, row, s, cls, now);
+  const mailed = await mailBooking(env, ctx, kind, row, s, cls, now, { every: b.every });
   const status = soon ? "Link sent" : "Booked";
   await env.DB.prepare("UPDATE bookings SET status = ? WHERE token = ?").bind(status, row.token).run();
   if (again) mirror(env, ctx, "status", [{ id: row.token, status }]);
@@ -383,6 +384,7 @@ export async function book(d, env, ctx) {
     });
 
   if (b.daily) await subscribe(env, ctx, b);
+  if (b.every) await subscribeClass(env, ctx, b, cls);
 
   return json({ ok: true, mode: kind, again, emailed: mailed !== "failed", start: s.start, remindAt: s.start - REMIND_BEFORE, className: cls.name });
 }
@@ -400,6 +402,35 @@ async function subscribe(env, ctx, b) {
   mirror(env, ctx, "subscriber", { id: tok, at, name: b.name, email: b.email, phone: b.phone, place: b.place, status: "Active" });
 }
 
+/** "Email me the link 30 minutes before every <class>". */
+async function subscribeClass(env, ctx, b, cls) {
+  const existing = await env.DB.prepare("SELECT token, status FROM class_subs WHERE email = ? AND slug = ?").bind(b.email, b.slug).first();
+  if (existing && existing.status === "Active") return;
+  const tok = existing ? existing.token : token();
+  const at = istStamp();
+  await env.DB.prepare(
+    "INSERT INTO class_subs (token, email, name, phone, place, slug, class_name, created_at, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Active') " +
+      "ON CONFLICT (email, slug) DO UPDATE SET status = 'Active', name = excluded.name, phone = excluded.phone, place = excluded.place"
+  )
+    .bind(tok, b.email, b.name, b.phone, b.place, b.slug, cls.name, at)
+    .run();
+  // Their booked session already gets its own reminder.
+  await env.DB.prepare("INSERT OR IGNORE INTO class_sub_sent (token, session) VALUES (?, ?)").bind(tok, b.session).run();
+  mirror(env, ctx, "classsub", { id: tok, at, name: b.name, email: b.email, phone: b.phone, place: b.place, cls: cls.name, status: "Active" });
+}
+
+/** Records who joined which session (once per person per session), for the leaderboard. */
+async function attend(env, ctx, p, cls, s, via) {
+  const at = istStamp();
+  const r = await env.DB.prepare(
+    "INSERT OR IGNORE INTO attendance (at, email, name, phone, slug, class_name, session, via) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+  )
+    .bind(at, p.email, p.name || "", p.phone || "", s.slug, cls.name, s.key, via)
+    .run();
+  if (r && r.meta && r.meta.changes === 0) return;
+  mirror(env, ctx, "attendance", { at, name: p.name || "", email: p.email, phone: p.phone || "", cls: cls.name, session: `${dayLabel(s.date)}, ${clock(s.time)}`, via });
+}
+
 /* ---------------- Pages: /join/... and /unsubscribe/... ---------------- */
 
 function page(title, body, status = 200) {
@@ -411,21 +442,30 @@ function page(title, body, status = 200) {
   );
 }
 
-/** /join/<booking token> or /join/d/<subscriber token>/<slug>/<YYYY-MM-DD>/<HHMM> */
+/**
+  /join/<booking token>
+  /join/d/<nightly subscriber token>/<slug>/<YYYY-MM-DD>/<HHMM>
+  /join/c/<class subscriber token>/<slug>/<YYYY-MM-DD>/<HHMM>
+*/
 export async function join(url, env, ctx) {
   if (!env.DB) return page("Not available", `<h1>Not available</h1><p>Please try again shortly.</p>`, 503);
   const parts = url.pathname.split("/").filter(Boolean); // ["join", ...]
   const now = Date.now();
   const t = await timetable(env, ctx);
-  let slug, key, booking = null;
-  if (parts[1] === "d" && parts.length === 6) {
-    const sub = await env.DB.prepare("SELECT token, status FROM subscribers WHERE token = ?").bind(parts[2]).first();
-    if (!sub || sub.status !== "Active") return page("Link not valid", `<h1>This link has expired</h1><p>Book the class on the website to get a fresh link.</p><a class="btn" href="/#classes">See classes</a>`, 404);
+  let slug, key, booking = null, person = null, via = "booking";
+  if ((parts[1] === "d" || parts[1] === "c") && parts.length === 6) {
+    const table = parts[1] === "d" ? "subscribers" : "class_subs";
+    const sub = await env.DB.prepare(`SELECT * FROM ${table} WHERE token = ?`).bind(parts[2]).first();
+    if (!sub || sub.status !== "Active" || (sub.slug && sub.slug !== slugify(parts[3])))
+      return page("Link not valid", `<h1>This link has expired</h1><p>Book the class on the website to get a fresh link.</p><a class="btn" href="/#classes">See classes</a>`, 404);
+    person = sub;
+    via = parts[1] === "d" ? "nightly schedule" : "every-class reminder";
     slug = slugify(parts[3]);
     key = `${parts[4]} ${parts[5].slice(0, 2)}:${parts[5].slice(2, 4)}`;
   } else if (parts.length === 2) {
     booking = await env.DB.prepare("SELECT * FROM bookings WHERE token = ?").bind(parts[1]).first();
     if (!booking) return page("Link not valid", `<h1>We couldn't find that booking</h1><p>Book the class again on the website to get a fresh link.</p><a class="btn" href="/#classes">See classes</a>`, 404);
+    person = booking;
     slug = booking.slug;
     key = booking.session;
   } else return page("Not found", `<h1>Not found</h1><a class="btn" href="/">Go home</a>`, 404);
@@ -450,6 +490,7 @@ export async function join(url, env, ctx) {
     await env.DB.prepare("UPDATE bookings SET joined_at = ?, status = 'Joined' WHERE token = ?").bind(istStamp(now), booking.token).run();
     mirror(env, ctx, "status", [{ id: booking.token, status: "Joined" }]);
   }
+  await attend(env, ctx, person, cls, s, via);
   return new Response(null, { status: 302, headers: { Location: cls.meet, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
 }
 
@@ -458,15 +499,19 @@ export async function unsubscribe(request, url, env, ctx) {
   if (!env.DB) return page("Not available", `<h1>Not available</h1><p>Please try again shortly.</p>`, 503);
   const tok = url.pathname.split("/")[2] || "";
   const sub = await env.DB.prepare("SELECT token, email, status FROM subscribers WHERE token = ?").bind(tok).first();
-  const booking = sub ? null : await env.DB.prepare("SELECT token, email, class_name, session, status FROM bookings WHERE token = ?").bind(tok).first();
-  if (!sub && !booking) return page("Not found", `<h1>Link not recognised</h1><p>Email ${FROM.email} and we'll take you off the list.</p>`, 404);
-  const what = sub ? "the nightly class schedule" : `reminders for ${esc(booking.class_name)} on ${dayLabel(booking.session.slice(0, 10))}`;
+  const csub = sub ? null : await env.DB.prepare("SELECT token, class_name FROM class_subs WHERE token = ?").bind(tok).first();
+  const booking = sub || csub ? null : await env.DB.prepare("SELECT token, email, class_name, session, status FROM bookings WHERE token = ?").bind(tok).first();
+  if (!sub && !csub && !booking) return page("Not found", `<h1>Link not recognised</h1><p>Email ${FROM.email} and we'll take you off the list.</p>`, 404);
+  const what = sub ? "the nightly class schedule" : csub ? `the link before every ${esc(csub.class_name)} class` : `reminders for ${esc(booking.class_name)} on ${dayLabel(booking.session.slice(0, 10))}`;
   if (request.method !== "POST") {
     return page("Stop emails", `<h1>Stop ${what}?</h1><form method="post"><button type="submit">Yes, stop these emails</button></form>`);
   }
   if (sub) {
     await env.DB.prepare("UPDATE subscribers SET status = 'Unsubscribed' WHERE token = ?").bind(tok).run();
     mirror(env, ctx, "subscriber", { id: tok, status: "Unsubscribed" });
+  } else if (csub) {
+    await env.DB.prepare("UPDATE class_subs SET status = 'Unsubscribed' WHERE token = ?").bind(tok).run();
+    mirror(env, ctx, "classsub", { id: tok, status: "Unsubscribed" });
   } else {
     await env.DB.prepare("UPDATE bookings SET status = 'Cancelled' WHERE token = ?").bind(tok).run();
     mirror(env, ctx, "status", [{ id: tok, status: "Cancelled by member" }]);
@@ -490,6 +535,47 @@ export async function tick(env, ctx) {
     await mailBooking(env, ctx, "reminder", b, s, classOf(t, b.slug), now);
     await env.DB.prepare("UPDATE bookings SET status = 'Reminded' WHERE token = ?").bind(b.token).run();
     changes.push({ id: b.token, status: "Reminded" });
+  }
+
+  // "Before every <class>": the link for each session starting in the next 30 minutes.
+  const soon = upcoming(t, now, { days: 1 }).filter((s) => s.start > now && s.start - now <= REMIND_BEFORE);
+  for (const s of soon) {
+    const cls = classOf(t, s.slug);
+    const subs = await env.DB.prepare(
+      "SELECT c.* FROM class_subs c WHERE c.slug = ? AND c.status = 'Active' " +
+        "AND NOT EXISTS (SELECT 1 FROM class_sub_sent x WHERE x.token = c.token AND x.session = ?) " +
+        "AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.email = c.email AND b.slug = c.slug AND b.session = ? AND b.status != 'Cancelled') LIMIT 250"
+    )
+      .bind(s.slug, s.key, s.key)
+      .all();
+    for (const c of subs.results || []) {
+      await env.DB.prepare("INSERT OR IGNORE INTO class_sub_sent (token, session) VALUES (?, ?)").bind(c.token, s.key).run();
+      const first = String(c.name || "").split(" ")[0] || "there";
+      const unsub = unsubUrl(c.token);
+      const m = {
+        heading: `${esc(cls.name)} starts in 30 minutes.`,
+        intro: `See you at <b>${clock(s.time)}</b>, ${esc(first)}. Tap below to join on Google Meet.`,
+        rows: [
+          ["Class", cls.name],
+          ["When", `${dayLabel(s.date)}, ${clock(s.time)} IST`],
+          ["Teacher", cls.teacher],
+          ["Length", `${cls.duration} min, live on Google Meet`],
+        ],
+        button: { label: `Join ${cls.name}`, href: `${SITE}/join/c/${c.token}/${s.slug}/${s.date}/${s.time.replace(":", "")}` },
+        note: `You get this before every ${esc(cls.name)} class. The link opens 15 minutes before and works until the class ends.`,
+        unsub,
+      };
+      await sendEmail(env, ctx, {
+        to: c.email,
+        name: c.name,
+        subject: `Starts in 30 minutes: ${cls.name} at ${clock(s.time)}`,
+        html: layout(m),
+        text: plain(`${m.heading}\n\n${m.intro}\n\n${m.button.label}: ${m.button.href}`),
+        type: "every-class",
+        ref: c.token,
+        unsub,
+      });
+    }
   }
 
   // Only trust the sheet for cancellations; never cancel bookings because the sheet could not be read.

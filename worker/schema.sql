@@ -47,3 +47,40 @@ CREATE TABLE IF NOT EXISTS meta (
   key   TEXT PRIMARY KEY,
   value TEXT
 );
+
+-- "Email me the link before every <class>": one row per person per class.
+CREATE TABLE IF NOT EXISTS class_subs (
+  token      TEXT PRIMARY KEY,          -- /join/c/<token>/... and /unsubscribe/<token>
+  email      TEXT NOT NULL,
+  name       TEXT,
+  phone      TEXT,
+  place      TEXT,
+  slug       TEXT NOT NULL,
+  class_name TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  status     TEXT NOT NULL,             -- Active, Unsubscribed
+  UNIQUE (email, slug)
+);
+CREATE INDEX IF NOT EXISTS class_subs_slug ON class_subs (slug, status);
+
+-- Which session reminders went to which class subscriber (so each is sent once).
+CREATE TABLE IF NOT EXISTS class_sub_sent (
+  token   TEXT NOT NULL,
+  session TEXT NOT NULL,
+  PRIMARY KEY (token, session)
+);
+
+-- Who opened a join link for which session: the leaderboard's source.
+CREATE TABLE IF NOT EXISTS attendance (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  at         TEXT NOT NULL,
+  email      TEXT NOT NULL,
+  name       TEXT,
+  phone      TEXT,
+  slug       TEXT NOT NULL,
+  class_name TEXT NOT NULL,
+  session    TEXT NOT NULL,
+  via        TEXT NOT NULL,             -- booking, every-class reminder, nightly schedule
+  UNIQUE (email, slug, session)
+);
+CREATE INDEX IF NOT EXISTS attendance_email ON attendance (email);
