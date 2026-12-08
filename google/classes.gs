@@ -2,7 +2,8 @@
  * 1% Daily Healthy Wealthy: class timetable and bookings in the Google Sheet.
  *
  * Add this as a second file in the same Apps Script project as forms.gs
- * (Files > + > Script, name it "classes"). Then run setupClasses once.
+ * (Files > + > Script, name it "classes"). Optional: set the CLASSES_SHEET_ID script property to
+ * keep the class tabs in their own spreadsheet (see classBook below). Then run setupClasses once.
  *
  * Tabs the admin edits:
  *   Classes        one row per class: ID, name, Active/Paused, Meet link, teacher, length
@@ -27,6 +28,17 @@ var CLASS_TABS = {
   subs: { name: "Nightly schedule", headers: ["ID", "Since (IST)", "Name", "Email", "Phone", "Place", "Status"] },
   log: { name: "Email log", headers: ["Time (IST)", "To", "Type", "Booking or subscriber ID", "Result", "Detail"] },
 };
+
+/*
+  Which spreadsheet holds the class tabs. To keep classes apart from the forms, make a new
+  Google Sheet, then in this Apps Script project add a Script property CLASSES_SHEET_ID with
+  that sheet's ID (the long part of its address between /d/ and /edit). Without it, the class
+  tabs go into the same spreadsheet as the forms.
+*/
+function classBook() {
+  var id = PropertiesService.getScriptProperties().getProperty("CLASSES_SHEET_ID");
+  return id ? SpreadsheetApp.openById(id.trim()) : book();
+}
 
 var CLASS_TYPES = { timetable: 1, booking: 1, subscriber: 1, status: 1, emaillog: 1 };
 
@@ -70,7 +82,7 @@ function handleClass(type, d) {
 /* ---------------- Reading the timetable ---------------- */
 
 function readTimetable_() {
-  var ss = book();
+  var ss = classBook();
   var tz = ss.getSpreadsheetTimeZone();
   var rows = function (conf) {
     var sh = ss.getSheetByName(conf.name);
@@ -102,7 +114,7 @@ function readTimetable_() {
 /* ---------------- Writing ---------------- */
 
 function classSheet_(conf) {
-  var ss = book();
+  var ss = classBook();
   var sh = ss.getSheetByName(conf.name);
   if (!sh) sh = ss.insertSheet(conf.name);
   if (sh.getLastRow() === 0) {
@@ -174,7 +186,7 @@ function setupClasses() {
   grey(classes, "A2:G", '=$C2="Paused"');
   grey(classSheet_(CLASS_TABS.bookings), "A2:J", '=LEFT($I2,9)="Cancelled"');
   grey(classSheet_(CLASS_TABS.subs), "A2:G", '=$G2="Unsubscribed"');
-  SpreadsheetApp.getActive() && SpreadsheetApp.getActive().toast("Class tabs are ready.", "Healthy Wealthy", 5);
+  Logger.log("Class tabs are ready in: " + classBook().getUrl());
 }
 
 /** The Cancellations "Class ID or All" dropdown. Run again after adding a class. */
@@ -208,10 +220,13 @@ function checkTimetable() {
     if (c.status === "Active" && !/^https:\/\/meet\.google\.com\//.test(c.meet)) problems.push("Classes row " + (i + 2) + ": " + c.name + " has no Google Meet link yet.");
   });
   var active = t.classes.filter(function (c) { return c.status === "Active"; }).length;
-  SpreadsheetApp.getUi().alert(
-    "Timetable check",
+  var msg =
     active + " active classes, " + t.slots.length + " class times, " + t.cancellations.length + " cancellations.\n\n" +
-      (problems.length ? "To fix:\n- " + problems.join("\n- ") : "Everything looks good."),
-    SpreadsheetApp.getUi().ButtonSet.OK
-  );
+    (problems.length ? "To fix:\n- " + problems.join("\n- ") : "Everything looks good.");
+  // Run from the editor there is no sheet on screen, so the result goes to the Execution log.
+  try {
+    SpreadsheetApp.getUi().alert("Timetable check", msg, SpreadsheetApp.getUi().ButtonSet.OK);
+  } catch (e) {
+    Logger.log(msg);
+  }
 }

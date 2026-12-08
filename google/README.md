@@ -77,10 +77,11 @@ The class booking system uses a second script file, `google/classes.gs`, in the 
 
 **Setup (once):**
 1. In Apps Script, click **+** next to Files > **Script**, name it `classes`, paste in all of `google/classes.gs`, and save. Also paste the latest `google/forms.gs` over the old one (it now passes class requests to `classes.gs`).
-2. Choose **setupClasses** in the function menu and press **Run**. It adds six tabs, with the current timetable filled in.
-3. In the **Classes** tab, paste each class's **Google Meet link**, and the teacher's name if you want it in emails.
-4. **Deploy > Manage deployments >** pencil > **Version: New version** > **Deploy**.
-5. Reload the sheet. A **Healthy Wealthy** menu appears; use **Check the timetable** to spot mistakes.
+2. Optional, to keep classes in their own spreadsheet: make a new Google Sheet, copy its ID (the long part of its address between `/d/` and `/edit`), and in Apps Script go to **Project Settings > Script properties > Add property**: `CLASSES_SHEET_ID` = that ID. The forms keep using the original spreadsheet.
+3. Choose **setupClasses** in the function menu and press **Run**. It adds six tabs, with the current timetable filled in.
+4. In the **Classes** tab, paste each class's **Google Meet link**, and the teacher's name if you want it in emails.
+5. **Deploy > Manage deployments >** pencil > **Version: New version** > **Deploy**.
+6. To check for mistakes, run **checkTimetable** in Apps Script and read the Execution log (or, with everything in one spreadsheet, use the **Healthy Wealthy** menu in the sheet).
 
 **Tabs you edit** (changes reach the website and emails within about 2 minutes):
 
