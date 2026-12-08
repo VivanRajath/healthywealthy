@@ -1,6 +1,7 @@
 import { ArrowUpRight, Footprints, HeartPulse, Wallet, Users, ShieldCheck, Landmark, HandCoins, Ban } from "lucide-react";
 import { Orb } from "./SButton";
 import { img, riskLine } from "@/lib/content";
+import { classes } from "@/lib/classes";
 
 /*
   About us. Facts come from the brief (free daily session, copy-trading into the member's
@@ -41,7 +42,7 @@ const nots = [
 const figs = [
   { k: "Live every morning", v: "5:30", s: "am" },
   { k: "Joining fee", v: "₹0" },
-  { k: "Live classes", v: "6" },
+  { k: "Live classes", v: String(classes.length) },
   { k: "Profit share", v: "50", s: "%" },
 ];
 
@@ -118,7 +119,7 @@ export function AboutPage() {
               <img src={img("1588286840104-8957b019727f", 1000)} alt="A group holding a warrior pose together in a studio" loading="lazy" />
               <span>01 / Health</span>
               <h3>Move every morning</h3>
-              <p>Free live yoga and exercise on Google Meet at 5:30 am, six classes and a 30 day challenge.</p>
+              <p>Free live yoga and exercise on Google Meet at 5:30 am, live classes and a 30 day challenge.</p>
               <em>
                 Health services <ArrowUpRight size={16} aria-hidden />
               </em>

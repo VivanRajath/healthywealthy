@@ -1,0 +1,551 @@
+/*
+  Class bookings, join links, reminders and the nightly schedule.
+
+  - The timetable (classes, times, Meet links, pauses, cancellations) is edited by the admin in
+    the Google Sheet and read through the Apps Script (google/forms.gs), cached for 2 minutes.
+    Meet links never leave the Worker: emails carry /join/<token> links that redirect to the
+    current Meet link, only from 15 minutes before a class until it ends.
+  - Bookings, daily-update subscribers and the email log live in D1 (binding DB, schema in
+    worker/schema.sql), so reminders are fast and reliable. Every new row and status change is
+    also copied to the sheet for the team to see.
+  - Emails go through Brevo (secret BREVO_KEY). Without the key, emails are only logged
+    ("test, not sent"), so everything can be tried safely.
+  - The cron (wrangler.jsonc) runs every 5 minutes for reminders and cancellations, and at
+    21:00 IST for tomorrow's schedule.
+*/
+import {
+  DEFAULT_TIMETABLE,
+  JOIN_OPENS,
+  REMIND_BEFORE,
+  classOf,
+  clock,
+  dayLabel,
+  findSession,
+  istDay,
+  relDay,
+  slugify,
+  upcoming,
+} from "../lib/sessions.ts";
+
+const SITE = "https://healthywealthy.club";
+const FROM = { name: "1% Daily Healthy Wealthy", email: "contact@healthywealthy.club" };
+const WHATSAPP = "https://wa.me/919513012911";
+const DAILY_EMAIL_CAP = 290; // Brevo's free plan sends about 300 a day; keep a margin.
+const PER_EMAIL_DAILY_BOOKINGS = 10;
+const DAY = 86400000;
+
+/* ---------------- Small helpers ---------------- */
+
+const json = (body, status = 200, extra = {}) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", ...extra },
+  });
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+const token = () => {
+  const b = new Uint8Array(18);
+  crypto.getRandomValues(b);
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+};
+
+const clean = (v, max = 80) => {
+  let t = String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+  if (/^[=+\-@]/.test(t)) t = "'" + t;
+  return t;
+};
+const mobile = (v) => {
+  let d = String(v ?? "").replace(/\D/g, "");
+  if (d.length === 12 && d.startsWith("91")) d = d.slice(2);
+  if (d.length === 11 && d.startsWith("0")) d = d.slice(1);
+  return /^[6-9]\d{9}$/.test(d) ? d : null;
+};
+const emailOk = (v) => /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(v);
+
+/** "11:00 am" for a moment in time, in India. */
+const istClock = (ms) => clock(new Date(ms + 330 * 60000).toISOString().slice(11, 16));
+
+const istStamp = (ms = Date.now()) => new Date(ms + 330 * 60000).toISOString().slice(0, 19).replace("T", " ");
+
+/* ---------------- The sheet (Apps Script) ---------------- */
+
+async function callSheet(env, type, data) {
+  if (!env.SHEETS_URL || !env.FORM_SECRET) throw new Error("sheet not connected");
+  const r = await fetch(env.SHEETS_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ secret: env.FORM_SECRET, type, data }),
+    redirect: "follow",
+    signal: AbortSignal.timeout(20000),
+  });
+  const out = await r.json().catch(() => null);
+  if (!r.ok || !out || !out.ok) throw new Error((out && out.error) || "script error " + r.status);
+  return out;
+}
+
+/* Copies to the sheet never hold up the visitor or the cron. */
+const mirror = (env, ctx, type, data) => {
+  const p = callSheet(env, type, data).catch((e) => console.log("sheet mirror failed", type, String(e)));
+  if (ctx && ctx.waitUntil) ctx.waitUntil(p);
+  return p;
+};
+
+/* ---------------- Timetable ---------------- */
+
+const TT_KEY = "https://timetable.internal/v1";
+const TT_STALE = "https://timetable.internal/stale";
+const TT_FOR = 120;
+
+function normalise(raw) {
+  const classes = (raw.classes || [])
+    .map((c) => ({
+      slug: slugify(c.id || c.name),
+      name: String(c.name || c.id || "").trim(),
+      status: /^pause|^stop|^off/i.test(String(c.status || "")) ? "Paused" : "Active",
+      teacher: String(c.teacher || "").trim(),
+      duration: Math.min(240, Math.max(10, Number(c.duration) || 60)),
+      meet: String(c.meet || "").trim(),
+    }))
+    .filter((c) => c.slug && c.name);
+  const slots = (raw.slots || []).map((s) => ({ slug: slugify(s.id), days: String(s.days || ""), time: String(s.time || "") })).filter((s) => s.slug);
+  const cancellations = (raw.cancellations || [])
+    .map((c) => ({ date: String(c.date || "").slice(0, 10), slug: /^all$/i.test(String(c.id || "").trim()) ? "all" : slugify(c.id), reason: String(c.reason || "").trim() }))
+    .filter((c) => /^\d{4}-\d{2}-\d{2}$/.test(c.date));
+  return { classes, slots, cancellations, source: "sheet" };
+}
+
+/** The full timetable including Meet links (server side only). */
+export async function timetable(env, ctx, fresh = false) {
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  if (cache && !fresh) {
+    const hit = await cache.match(TT_KEY);
+    if (hit) return hit.json();
+  }
+  try {
+    const out = await callSheet(env, "timetable", {});
+    const t = normalise(out);
+    if (!t.classes.length) throw new Error("empty timetable");
+    if (cache) {
+      const body = JSON.stringify(t);
+      const put = Promise.all([
+        cache.put(TT_KEY, new Response(body, { headers: { "Cache-Control": `max-age=${TT_FOR}` } })),
+        cache.put(TT_STALE, new Response(body, { headers: { "Cache-Control": "max-age=604800" } })),
+      ]);
+      if (ctx && ctx.waitUntil) ctx.waitUntil(put);
+      else await put;
+    }
+    return t;
+  } catch (e) {
+    console.log("timetable from sheet failed", String(e));
+    const old = cache && (await cache.match(TT_STALE));
+    if (old) return old.json();
+    return { ...DEFAULT_TIMETABLE, classes: DEFAULT_TIMETABLE.classes.map((c) => ({ ...c, meet: "" })), source: "default" };
+  }
+}
+
+/** What the website may see: no Meet links. */
+export async function publicTimetable(env, ctx) {
+  const t = await timetable(env, ctx);
+  return json(
+    {
+      classes: t.classes.map(({ meet, ...c }) => c),
+      slots: t.slots,
+      cancellations: t.cancellations.map(({ date, slug }) => ({ date, slug, reason: "" })),
+      source: t.source,
+      now: Date.now(),
+    },
+    200,
+    { "Cache-Control": "public, max-age=60" }
+  );
+}
+
+/* ---------------- Email ---------------- */
+
+async function sentToday(env) {
+  const since = istDay(Date.now()).date;
+  const r = await env.DB.prepare("SELECT COUNT(*) AS n FROM email_log WHERE result = 'sent' AND at >= ?").bind(since).first();
+  return (r && r.n) || 0;
+}
+
+/** Sends (or, without BREVO_KEY, only logs) one email. Returns "sent", "test" or "failed". */
+async function sendEmail(env, ctx, { to, name, subject, html, text, type, ref, unsub }) {
+  let result = "test";
+  let detail = "";
+  if (env.BREVO_KEY) {
+    if ((await sentToday(env)) >= DAILY_EMAIL_CAP) {
+      result = "failed";
+      detail = "daily email limit reached";
+    } else {
+      const headers = {};
+      if (unsub) {
+        headers["List-Unsubscribe"] = `<${unsub}>`;
+        headers["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click";
+      }
+      try {
+        const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+          method: "POST",
+          headers: { "api-key": env.BREVO_KEY, "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ sender: FROM, replyTo: FROM, to: [{ email: to, name: name || undefined }], subject, htmlContent: html, textContent: text, headers }),
+          signal: AbortSignal.timeout(15000),
+        });
+        if (r.ok) result = "sent";
+        else {
+          result = "failed";
+          detail = `Brevo ${r.status}: ${(await r.text()).slice(0, 160)}`;
+        }
+      } catch (e) {
+        result = "failed";
+        detail = String(e).slice(0, 160);
+      }
+    }
+  }
+  const at = istStamp();
+  await env.DB.prepare("INSERT INTO email_log (at, to_email, type, ref, result, detail) VALUES (?, ?, ?, ?, ?, ?)").bind(at, to, type, ref || "", result, detail).run();
+  mirror(env, ctx, "emaillog", { at, to, type, ref: ref || "", result: result === "test" ? "test (not sent)" : result, detail });
+  if (result === "failed") console.log("email failed", type, detail);
+  return result;
+}
+
+function layout({ heading, intro, rows = [], button, note, unsub }) {
+  const rowHtml = rows
+    .filter((r) => r[1])
+    .map(
+      (r) =>
+        `<tr><td style="padding:8px 0;color:#6b7280;font-size:14px;width:120px;vertical-align:top;">${esc(r[0])}</td><td style="padding:8px 0;color:#021b45;font-size:14px;font-weight:600;">${r[2] ? r[1] : esc(r[1])}</td></tr>`
+    )
+    .join("");
+  return `<!doctype html><html><body style="margin:0;padding:0;background:#f4f2ec;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f2ec;padding:24px 12px;"><tr><td align="center">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:18px;overflow:hidden;font-family:Segoe UI,Helvetica,Arial,sans-serif;">
+<tr><td><a href="${SITE}"><img src="${SITE}/brand/email-banner.png" width="600" alt="1% Daily Healthy Wealthy: 1% better, every day." style="display:block;width:100%;height:auto;border:0;"></a></td></tr>
+<tr><td style="padding:30px 32px 8px;">
+<h1 style="margin:0 0 14px;font-family:Georgia,serif;font-weight:400;font-size:28px;line-height:1.2;color:#021b45;">${heading}</h1>
+<p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:#374151;">${intro}</p>
+${rowHtml ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px dashed #d1d5db;border-bottom:1px dashed #d1d5db;margin:0 0 20px;">${rowHtml}</table>` : ""}
+${button ? `<p style="margin:0 0 20px;"><a href="${button.href}" style="display:inline-block;padding:14px 24px;border-radius:999px;background:#047409;color:#ffffff;font-weight:600;font-size:16px;text-decoration:none;">${esc(button.label)}</a></p>` : ""}
+${note ? `<p style="margin:0 0 8px;font-size:14px;line-height:1.6;color:#6b7280;">${note}</p>` : ""}
+</td></tr>
+<tr><td style="padding:22px 32px 28px;font-size:12px;line-height:1.6;color:#6b7280;">
+1% Daily Healthy Wealthy &middot; <a href="${WHATSAPP}" style="color:#047409;">WhatsApp +91 95130 12911</a> &middot; <a href="mailto:${FROM.email}" style="color:#047409;">${FROM.email}</a><br>
+Classes run in India time (IST).${unsub ? ` <a href="${unsub}" style="color:#6b7280;">Stop these emails</a>` : ""}
+</td></tr></table></td></tr></table></body></html>`;
+}
+
+const plain = (s) => s.replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
+const when = (s, now) => `${relDay(s.date, now)}, ${clock(s.time)}`;
+const joinUrl = (tok) => `${SITE}/join/${tok}`;
+const unsubUrl = (tok) => `${SITE}/unsubscribe/${tok}`;
+
+function bookingEmail(kind, b, s, cls, now, extra = {}) {
+  const first = String(b.name || "").split(" ")[0] || "there";
+  const rows = [
+    ["Class", cls ? cls.name : b.class_name],
+    ["When", s ? `${dayLabel(s.date)}, ${clock(s.time)} IST` : b.session],
+    ["Teacher", cls && cls.teacher],
+    ["Length", cls && `${cls.duration} min, live on Google Meet`],
+  ];
+  const unsub = unsubUrl(b.token);
+  if (kind === "link") {
+    const live = now >= s.start;
+    return {
+      subject: live ? `${cls.name} is live now: your join link` : `${cls.name} starts at ${clock(s.time)}: your join link`,
+      heading: live ? `${esc(cls.name)} is live. Join now, ${esc(first)}.` : `Here is your link, ${esc(first)}.`,
+      intro: live ? "The class has started. Tap below to join on Google Meet." : `${esc(cls.name)} starts at <b>${clock(s.time)}</b>. Tap below to join on Google Meet.`,
+      rows,
+      button: { label: `Join ${cls.name}`, href: joinUrl(b.token) },
+      note: "The link opens 15 minutes before the class and works until it ends.",
+      unsub,
+    };
+  }
+  if (kind === "confirm") {
+    const r = istClock(s.start - REMIND_BEFORE);
+    return {
+      subject: `You're booked: ${cls.name}, ${when(s, now)}`,
+      heading: `You're booked, ${esc(first)}.`,
+      intro: `We will email your join link at <b>${r}</b>, 30 minutes before the class.`,
+      rows,
+      note: "Not in your inbox when it's time? Check your Spam or Promotions folder.",
+      unsub,
+    };
+  }
+  if (kind === "reminder") {
+    return {
+      subject: `Starts in 30 minutes: ${cls.name} at ${clock(s.time)}`,
+      heading: `${esc(cls.name)} starts in 30 minutes.`,
+      intro: `See you at <b>${clock(s.time)}</b>, ${esc(first)}. Keep some water nearby and join a few minutes early.`,
+      rows,
+      button: { label: `Join ${cls.name}`, href: joinUrl(b.token) },
+      note: "The link opens 15 minutes before the class and works until it ends.",
+      unsub,
+    };
+  }
+  // cancelled
+  const next = extra.next;
+  return {
+    subject: `Cancelled: ${b.class_name}, ${dayLabel(b.session.slice(0, 10))} at ${clock(b.session.slice(11))}`,
+    heading: `This class won't run, ${esc(first)}.`,
+    intro:
+      `${esc(b.class_name)} on <b>${dayLabel(b.session.slice(0, 10))} at ${clock(b.session.slice(11))}</b> ${extra.paused ? "is paused for now" : "has been cancelled"}.` +
+      (extra.reason ? ` ${esc(extra.reason)}.` : "") +
+      (next ? ` The next one is <b>${when(next, now)}</b>.` : " Sorry for the change."),
+    rows: [],
+    button: { label: next ? "Book the next class" : "See all classes", href: next ? `${SITE}/classes/${next.slug}/#book` : `${SITE}/#classes` },
+    unsub,
+  };
+}
+
+async function mailBooking(env, ctx, kind, b, s, cls, now, extra) {
+  const m = bookingEmail(kind, b, s, cls, now, extra);
+  const html = layout(m);
+  return sendEmail(env, ctx, { to: b.email, name: b.name, subject: m.subject, html, text: plain(`${m.heading}\n\n${m.intro}\n\n${m.button ? m.button.label + ": " + m.button.href : ""}`), type: kind, ref: b.token, unsub: m.unsub });
+}
+
+/* ---------------- Booking (POST /api/form, type "booking") ---------------- */
+
+function checkBooking(d) {
+  const bad = (field, error) => ({ error, field });
+  const name = clean(d.name);
+  if (name.replace(/^'/, "").length < 2) return bad("name", "Enter your name.");
+  const phone = mobile(d.phone);
+  if (!phone) return bad("phone", "Enter a 10 digit mobile number.");
+  const email = clean(d.email, 120).toLowerCase();
+  if (!emailOk(email)) return bad("email", "Enter a valid email, for example you@example.com.");
+  const place = clean(d.place);
+  if (place.replace(/^'/, "").length < 2) return bad("place", "Enter your city or area.");
+  const slug = slugify(d.slug);
+  const session = String(d.session || "");
+  if (!slug || !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(session)) return bad("session", "Choose a class time.");
+  return { data: { name, phone, email, place, slug, session, daily: d.daily === true } };
+}
+
+export async function book(d, env, ctx) {
+  const checked = checkBooking(d || {});
+  if (checked.error) return json({ error: checked.error, field: checked.field }, 422);
+  if (!env.DB) return json({ error: "not connected" }, 503);
+  const b = checked.data;
+  const now = Date.now();
+  const t = await timetable(env, ctx);
+  const cls = classOf(t, b.slug);
+  if (!cls) return json({ error: "That class is not on the timetable.", field: "session" }, 422);
+  if (cls.status !== "Active") return json({ error: `${cls.name} is paused for now. Pick another class.`, field: "session" }, 422);
+  const s = findSession(t, b.slug, b.session);
+  if (!s || s.end <= now || s.start - now > 8 * DAY) return json({ error: "That class time is no longer available. Pick another.", field: "session" }, 422);
+
+  const today = istDay(now).date;
+  const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM bookings WHERE email = ? AND created_at >= ?").bind(b.email, today).first();
+  if (count && count.n >= PER_EMAIL_DAILY_BOOKINGS) return json({ error: "That's a lot of bookings for one day. Message us on WhatsApp if you need more.", field: "email" }, 429);
+
+  const soon = s.start - now <= REMIND_BEFORE;
+  let row = await env.DB.prepare("SELECT * FROM bookings WHERE email = ? AND slug = ? AND session = ?").bind(b.email, b.slug, b.session).first();
+  const again = !!(row && row.status !== "Cancelled");
+  if (!again) {
+    row = {
+      token: token(),
+      created_at: istStamp(now),
+      name: b.name,
+      phone: b.phone,
+      email: b.email,
+      place: b.place,
+      slug: b.slug,
+      class_name: cls.name,
+      session: b.session,
+      start_ms: s.start,
+      end_ms: s.end,
+      status: "Booked",
+      daily: b.daily ? 1 : 0,
+    };
+    await env.DB.prepare(
+      "INSERT INTO bookings (token, created_at, name, phone, email, place, slug, class_name, session, start_ms, end_ms, status, daily) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
+        "ON CONFLICT (email, slug, session) DO UPDATE SET token = excluded.token, status = 'Booked', created_at = excluded.created_at, name = excluded.name, phone = excluded.phone, place = excluded.place"
+    )
+      .bind(row.token, row.created_at, row.name, row.phone, row.email, row.place, row.slug, row.class_name, row.session, row.start_ms, row.end_ms, row.status, row.daily)
+      .run();
+  }
+
+  const kind = soon ? "link" : "confirm";
+  const mailed = await mailBooking(env, ctx, kind, row, s, cls, now);
+  const status = soon ? "Link sent" : "Booked";
+  await env.DB.prepare("UPDATE bookings SET status = ? WHERE token = ?").bind(status, row.token).run();
+  if (again) mirror(env, ctx, "status", [{ id: row.token, status }]);
+  else
+    mirror(env, ctx, "booking", {
+      id: row.token,
+      at: row.created_at,
+      name: row.name,
+      phone: row.phone,
+      email: row.email,
+      place: row.place,
+      cls: cls.name,
+      session: `${dayLabel(s.date)}, ${clock(s.time)}`,
+      status,
+      daily: b.daily ? "yes" : "no",
+    });
+
+  if (b.daily) await subscribe(env, ctx, b);
+
+  return json({ ok: true, mode: kind, again, emailed: mailed !== "failed", start: s.start, remindAt: s.start - REMIND_BEFORE, className: cls.name });
+}
+
+async function subscribe(env, ctx, b) {
+  const existing = await env.DB.prepare("SELECT token, status FROM subscribers WHERE email = ?").bind(b.email).first();
+  if (existing && existing.status === "Active") return;
+  const tok = existing ? existing.token : token();
+  const at = istStamp();
+  await env.DB.prepare(
+    "INSERT INTO subscribers (token, email, name, phone, place, created_at, status) VALUES (?, ?, ?, ?, ?, ?, 'Active') ON CONFLICT (email) DO UPDATE SET status = 'Active', name = excluded.name, phone = excluded.phone, place = excluded.place"
+  )
+    .bind(tok, b.email, b.name, b.phone, b.place, at)
+    .run();
+  mirror(env, ctx, "subscriber", { id: tok, at, name: b.name, email: b.email, phone: b.phone, place: b.place, status: "Active" });
+}
+
+/* ---------------- Pages: /join/... and /unsubscribe/... ---------------- */
+
+function page(title, body, status = 200) {
+  return new Response(
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)} | 1% Daily Healthy Wealthy</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0b0c;color:#f2efe9;font:16px/1.6 system-ui,Segoe UI,sans-serif;padding:24px}main{max-width:460px;text-align:center}img{width:72px;height:72px;border-radius:50%;background:#fff}h1{font:400 32px/1.15 Georgia,serif;margin:20px 0 10px}p{color:#bdb9b2;margin:0 0 18px}a.btn,button{display:inline-block;padding:13px 22px;border-radius:999px;background:#ff8a3d;color:#1a0f07;font-weight:600;text-decoration:none;border:0;font-size:16px;cursor:pointer}a{color:#ffb27a}</style></head>
+<body><main><img src="/brand/logo-mark.png" alt="1% Daily Healthy Wealthy">${body}</main></body></html>`,
+    { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer" } }
+  );
+}
+
+/** /join/<booking token> or /join/d/<subscriber token>/<slug>/<YYYY-MM-DD>/<HHMM> */
+export async function join(url, env, ctx) {
+  if (!env.DB) return page("Not available", `<h1>Not available</h1><p>Please try again shortly.</p>`, 503);
+  const parts = url.pathname.split("/").filter(Boolean); // ["join", ...]
+  const now = Date.now();
+  const t = await timetable(env, ctx);
+  let slug, key, booking = null;
+  if (parts[1] === "d" && parts.length === 6) {
+    const sub = await env.DB.prepare("SELECT token, status FROM subscribers WHERE token = ?").bind(parts[2]).first();
+    if (!sub || sub.status !== "Active") return page("Link not valid", `<h1>This link has expired</h1><p>Book the class on the website to get a fresh link.</p><a class="btn" href="/#classes">See classes</a>`, 404);
+    slug = slugify(parts[3]);
+    key = `${parts[4]} ${parts[5].slice(0, 2)}:${parts[5].slice(2, 4)}`;
+  } else if (parts.length === 2) {
+    booking = await env.DB.prepare("SELECT * FROM bookings WHERE token = ?").bind(parts[1]).first();
+    if (!booking) return page("Link not valid", `<h1>We couldn't find that booking</h1><p>Book the class again on the website to get a fresh link.</p><a class="btn" href="/#classes">See classes</a>`, 404);
+    slug = booking.slug;
+    key = booking.session;
+  } else return page("Not found", `<h1>Not found</h1><a class="btn" href="/">Go home</a>`, 404);
+
+  const cls = classOf(t, slug);
+  const s = findSession(t, slug, key);
+  const name = esc((cls && cls.name) || (booking && booking.class_name) || "This class");
+  if (!cls || !s || (booking && booking.status === "Cancelled")) {
+    return page("Class not running", `<h1>${name} isn't running at this time</h1><p>It may have been moved or cancelled. See the latest times on the website.</p><a class="btn" href="/classes/${esc(slug)}/#book">Book another time</a>`, 410);
+  }
+  if (now < s.start - JOIN_OPENS) {
+    const opens = istClock(s.start - JOIN_OPENS);
+    return page("Too early", `<h1>${name} opens at ${opens}</h1><p>The class is ${esc(relDay(s.date, now).toLowerCase())} at ${clock(s.time)}. This link starts working 15 minutes before. Come back then.</p>`);
+  }
+  if (now > s.end) {
+    return page("Class ended", `<h1>${name} has ended</h1><p>Book the next one and we'll send a fresh link.</p><a class="btn" href="/classes/${esc(slug)}/#book">Book the next class</a>`, 410);
+  }
+  if (!/^https:\/\/meet\.google\.com\//.test(cls.meet || "")) {
+    return page("Link not ready", `<h1>The link isn't ready yet</h1><p>Please message us and we'll send it straight away.</p><a class="btn" href="${WHATSAPP}">WhatsApp us</a>`, 503);
+  }
+  if (booking && !booking.joined_at) {
+    await env.DB.prepare("UPDATE bookings SET joined_at = ?, status = 'Joined' WHERE token = ?").bind(istStamp(now), booking.token).run();
+    mirror(env, ctx, "status", [{ id: booking.token, status: "Joined" }]);
+  }
+  return new Response(null, { status: 302, headers: { Location: cls.meet, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+}
+
+/** /unsubscribe/<token>: GET shows a confirm button (mail scanners only GET); POST does it. */
+export async function unsubscribe(request, url, env, ctx) {
+  if (!env.DB) return page("Not available", `<h1>Not available</h1><p>Please try again shortly.</p>`, 503);
+  const tok = url.pathname.split("/")[2] || "";
+  const sub = await env.DB.prepare("SELECT token, email, status FROM subscribers WHERE token = ?").bind(tok).first();
+  const booking = sub ? null : await env.DB.prepare("SELECT token, email, class_name, session, status FROM bookings WHERE token = ?").bind(tok).first();
+  if (!sub && !booking) return page("Not found", `<h1>Link not recognised</h1><p>Email ${FROM.email} and we'll take you off the list.</p>`, 404);
+  const what = sub ? "the nightly class schedule" : `reminders for ${esc(booking.class_name)} on ${dayLabel(booking.session.slice(0, 10))}`;
+  if (request.method !== "POST") {
+    return page("Stop emails", `<h1>Stop ${what}?</h1><form method="post"><button type="submit">Yes, stop these emails</button></form>`);
+  }
+  if (sub) {
+    await env.DB.prepare("UPDATE subscribers SET status = 'Unsubscribed' WHERE token = ?").bind(tok).run();
+    mirror(env, ctx, "subscriber", { id: tok, status: "Unsubscribed" });
+  } else {
+    await env.DB.prepare("UPDATE bookings SET status = 'Cancelled' WHERE token = ?").bind(tok).run();
+    mirror(env, ctx, "status", [{ id: tok, status: "Cancelled by member" }]);
+  }
+  return page("Done", `<h1>Done</h1><p>You won't get ${what} any more.</p><a class="btn" href="/">Back to the site</a>`);
+}
+
+/* ---------------- Cron ---------------- */
+
+/** Every 5 minutes: 30-minute reminders, and notices for sessions that were moved, cancelled or paused. */
+export async function tick(env, ctx) {
+  if (!env.DB) return;
+  const now = Date.now();
+  const t = await timetable(env, ctx, true);
+  const changes = [];
+
+  const due = await env.DB.prepare("SELECT * FROM bookings WHERE status = 'Booked' AND start_ms - ? <= ? AND end_ms > ? ORDER BY start_ms LIMIT 200").bind(now, REMIND_BEFORE, now).all();
+  for (const b of due.results || []) {
+    const s = findSession(t, b.slug, b.session);
+    if (!s) continue; // handled below as a cancellation
+    await mailBooking(env, ctx, "reminder", b, s, classOf(t, b.slug), now);
+    await env.DB.prepare("UPDATE bookings SET status = 'Reminded' WHERE token = ?").bind(b.token).run();
+    changes.push({ id: b.token, status: "Reminded" });
+  }
+
+  // Only trust the sheet for cancellations; never cancel bookings because the sheet could not be read.
+  if (t.source === "sheet") {
+    const ahead = await env.DB.prepare("SELECT * FROM bookings WHERE status IN ('Booked', 'Reminded', 'Link sent') AND end_ms > ? LIMIT 1000").bind(now).all();
+    for (const b of ahead.results || []) {
+      if (findSession(t, b.slug, b.session)) continue;
+      const cls = classOf(t, b.slug);
+      const date = b.session.slice(0, 10);
+      const cancel = t.cancellations.find((c) => c.date === date && (c.slug === b.slug || c.slug === "all"));
+      const next = upcoming(t, now, { slug: b.slug })[0];
+      await mailBooking(env, ctx, "cancelled", b, null, cls, now, { next, paused: cls && cls.status === "Paused", reason: cancel && cancel.reason });
+      await env.DB.prepare("UPDATE bookings SET status = 'Cancelled' WHERE token = ?").bind(b.token).run();
+      changes.push({ id: b.token, status: cls && cls.status === "Paused" ? "Cancelled (class paused)" : "Cancelled (time changed or cancelled)" });
+    }
+  }
+  if (changes.length) await mirror(env, ctx, "status", changes);
+}
+
+/** 21:00 IST: tomorrow's classes to everyone on the nightly schedule. */
+export async function nightly(env, ctx) {
+  if (!env.DB) return;
+  const now = Date.now();
+  const tomorrow = istDay(now + DAY).date;
+  const done = await env.DB.prepare("SELECT value FROM meta WHERE key = ?").bind("nightly:" + tomorrow).first();
+  if (done) return;
+  await env.DB.prepare("INSERT INTO meta (key, value) VALUES (?, ?)").bind("nightly:" + tomorrow, istStamp(now)).run();
+
+  const t = await timetable(env, ctx, true);
+  const sessions = upcoming(t, now, { days: 2 }).filter((s) => s.date === tomorrow);
+  if (!sessions.length) return;
+  const subs = await env.DB.prepare("SELECT * FROM subscribers WHERE status = 'Active'").all();
+  for (const sub of subs.results || []) {
+    const first = String(sub.name || "").split(" ")[0] || "there";
+    const rows = sessions.map((s) => {
+      const cls = classOf(t, s.slug);
+      const link = `${SITE}/join/d/${sub.token}/${s.slug}/${s.date}/${s.time.replace(":", "")}`;
+      return [clock(s.time), `${esc(s.name)}${cls && cls.teacher ? ` with ${esc(cls.teacher)}` : ""} &nbsp;<a href="${link}" style="color:#047409;">Join</a>`, true];
+    });
+    const unsub = unsubUrl(sub.token);
+    const m = {
+      heading: `Tomorrow's classes, ${esc(first)}`,
+      intro: `Here is the schedule for <b>${dayLabel(tomorrow)}</b>. Each Join link opens 15 minutes before its class.`,
+      rows,
+      note: "Times are India time (IST). Not your thing any more? Use the link below to stop these emails.",
+      unsub,
+    };
+    await sendEmail(env, ctx, {
+      to: sub.email,
+      name: sub.name,
+      subject: `Tomorrow's classes: ${dayLabel(tomorrow)}`,
+      html: layout(m),
+      text: plain(`${m.heading}\n\n` + sessions.map((s) => `${clock(s.time)} ${s.name}`).join("\n")),
+      type: "nightly",
+      ref: sub.token,
+      unsub,
+    });
+  }
+}

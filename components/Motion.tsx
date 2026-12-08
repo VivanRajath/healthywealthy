@@ -49,18 +49,21 @@ export function Reveal({
   delay = 0,
   className,
   as = "div",
+  id,
 }: {
   children: React.ReactNode;
   delay?: number;
   className?: string;
   as?: "div" | "li" | "p";
+  id?: string;
 }) {
   const reduce = useReducedMotion();
   // Rows and list items stay put: a page where every row fades in has no focal point.
-  if (as === "li") return <li className={className}>{children}</li>;
+  if (as === "li") return <li className={className} id={id}>{children}</li>;
   const Comp = motion[as];
   return (
     <Comp
+      id={id}
       className={className}
       initial={reduce ? false : { opacity: 0, y: 16 }}
       whileInView={{ opacity: 1, y: 0 }}

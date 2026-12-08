@@ -1,3 +1,5 @@
+import { book, join, nightly, publicTimetable, tick, unsubscribe } from "./classes.js";
+
 /*
   Live market data for the site.
   Everything except /api/* is served straight from the static build (see wrangler.jsonc).
@@ -264,7 +266,7 @@ function checkForm(type, d) {
   return bad("", "Unknown form.");
 }
 
-async function handleForm(request, env) {
+async function handleForm(request, env, ctx) {
   const url = new URL(request.url);
   // Only this site's own pages may post (stops other sites using the form).
   const origin = request.headers.get("Origin") || "";
@@ -292,6 +294,8 @@ async function handleForm(request, env) {
   if (body && body.website) return json({ ok: true }, 0);
 
   const type = body && body.type;
+  // Class bookings are handled by worker/classes.js (D1, reminders, Brevo).
+  if (type === "booking") return book(body.data, env, ctx);
   const checked = checkForm(type, (body && body.data) || {});
   if (checked.error) return json({ error: checked.error, field: checked.field }, 0, 422);
 
@@ -332,13 +336,18 @@ const staleKey = (url) => new Request("https://stale.internal" + url.pathname + 
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    // Join links in class emails, and unsubscribe links (worker/classes.js).
+    if (url.pathname.startsWith("/join/")) return join(url, env, ctx);
+    if (url.pathname.startsWith("/unsubscribe/")) return unsubscribe(request, url, env, ctx);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
 
     // Forms are the only thing that can be posted.
     if (url.pathname === "/api/form") {
       if (request.method !== "POST") return json({ error: "method not allowed" }, 0, 405, { Allow: "POST" });
-      return handleForm(request, env);
+      return handleForm(request, env, ctx);
     }
+    // The class timetable from the sheet, without Meet links.
+    if (url.pathname === "/api/timetable" && request.method === "GET") return publicTimetable(env, ctx);
     // Everything else in the API only reads.
     if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "method not allowed" }, 0, 405, { Allow: "GET, HEAD" });
     // Long query strings are never needed and only make cache keys and logs bigger.
@@ -378,5 +387,11 @@ export default {
       if (old) return json(JSON.parse(await old.text()), 15, 200, { "X-Data": "stale" });
       return json({ error: "market data unavailable" }, 0, 502);
     }
+  },
+
+  // Cron (wrangler.jsonc): every 5 minutes for reminders, and 15:30 UTC (21:00 IST) for tomorrow's schedule.
+  async scheduled(event, env, ctx) {
+    if (event.cron === "30 15 * * *") await nightly(env, ctx);
+    else await tick(env, ctx);
   },
 };

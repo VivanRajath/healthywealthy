@@ -71,6 +71,8 @@ function doPost(e) {
     if (!secret || body.secret !== secret) return reply({ ok: false, error: "unauthorised" });
 
     var d = body.data || {};
+    // Class timetable and bookings live in classes.gs.
+    if (typeof CLASS_TYPES !== "undefined" && CLASS_TYPES[body.type]) return reply(handleClass(body.type, d));
     var conf = SHEETS[sheetKey(body.type, d)];
     if (!conf) return reply({ ok: false, error: "unknown form" });
 

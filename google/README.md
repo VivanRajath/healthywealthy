@@ -71,6 +71,31 @@ Or in the Cloudflare dashboard: Workers > healthywealthy > Settings > Variables 
 - **Spam or test rows:** right-click the row number > Delete row. Deleting old rows does not affect new ones.
 - **Something stopped arriving?** In Apps Script, open Executions (left menu, clock icon) to see each submission and any error. The website also keeps working: visitors see a "try again or WhatsApp us" message rather than losing their details silently.
 
+## Classes: timetable, bookings and reminders
+
+The class booking system uses a second script file, `google/classes.gs`, in the same Apps Script project.
+
+**Setup (once):**
+1. In Apps Script, click **+** next to Files > **Script**, name it `classes`, paste in all of `google/classes.gs`, and save. Also paste the latest `google/forms.gs` over the old one (it now passes class requests to `classes.gs`).
+2. Choose **setupClasses** in the function menu and press **Run**. It adds six tabs, with the current timetable filled in.
+3. In the **Classes** tab, paste each class's **Google Meet link**, and the teacher's name if you want it in emails.
+4. **Deploy > Manage deployments >** pencil > **Version: New version** > **Deploy**.
+5. Reload the sheet. A **Healthy Wealthy** menu appears; use **Check the timetable** to spot mistakes.
+
+**Tabs you edit** (changes reach the website and emails within about 2 minutes):
+
+| Tab | What to do |
+| --- | --- |
+| Classes | One row per class. **Status**: Active or Paused. Paused hides the class on the site, stops new bookings and emails anyone already booked. Its old rows stay, greyed out. **Meet link**: change it any time; links already emailed follow the change. |
+| Schedule | One row per class time. **Days**: `Daily`, `Mon to Sat`, `Tue, Thu, Sat`, `Weekdays` or `Weekends`. **Time**: 24 hour India time, like `05:30` or `17:15`. Moving a time emails people booked on the old time. |
+| Cancellations | One row per day off: date, class ID (or `All`), and a reason that goes in the email. |
+
+**Tabs the website fills in (look, don't edit):** Class bookings (status goes Booked, Link sent, Reminded, Joined, or Cancelled), Nightly schedule (who gets the 9 pm email), Email log (every email, and whether it was sent).
+
+**Adding a new class:** add it to Classes and Schedule and it can be booked straight away from the class times, but a new class also needs a page on the website with its photos and description. Send the details to the developer for that. Run **Update the class dropdowns** after adding one.
+
+**Google Meet limit:** on a free Google account, group calls end at 60 minutes. For 60 minute classes, use a Google Workspace or Google One plan for the host account, or keep classes to 55 minutes.
+
 ## Changing the script later
 
 After editing the script: **Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy**. The URL stays the same.

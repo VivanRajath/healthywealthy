@@ -22,8 +22,9 @@ import {
 import { img } from "./content";
 
 /*
-  Health classes. Times, places and levels are placeholder copy for the design.
-  Confirm the real schedule with the client before launch.
+  Health classes: the words and photos for each class page. Live times, pauses, teachers and
+  Meet links come from the admin's Google Sheet (lib/sessions.ts, lib/useTimetable.ts);
+  facts.schedule here is only the fallback shown until the sheet answers.
 */
 
 export type HealthClass = {
@@ -137,38 +138,6 @@ export const classes: HealthClass[] = [
       { icon: Sparkles, title: "Clarity", text: "A pause that helps you respond rather than react." },
     ],
     goodFor: ["Busy minds and racing thoughts", "Anyone struggling to switch off at night", "Complete beginners", "Pairing with yoga or strength days"],
-  },
-  {
-    slug: "water-aerobics",
-    name: "Water Aerobics",
-    tagline: "Full-body fitness that is kind to your joints.",
-    summary: "Cardio and strength in the pool. The water supports your body and adds gentle resistance to every move.",
-    hero: img("1519315901367-f34ff9154487"),
-    heroAlt: "A swimmer moving through a bright blue lane pool",
-    gallery: [
-      { src: img("1600965962361-9035dbfd1c50", 1400), alt: "A person exercising in a clear pool" },
-      { src: img("1576013551627-0cc20b96c2a7", 1400), alt: "An outdoor pool surrounded by trees" },
-      { src: img("1530549387789-4c1017266635", 1400), alt: "A swimmer mid-stroke in a lane" },
-    ],
-    facts: { duration: "45 min", schedule: "Wed and Sun, 7:00 am", where: "Partner pools in select cities", level: "All levels, no swimming needed", equipment: "Swimwear and a towel", intensity: 3 },
-    about: [
-      "Classes take place in the shallow end, at chest height, so you do not need to be a swimmer. The coach leads from the side of the pool with simple moves that use the water for both support and resistance.",
-      "Because the water carries most of your weight, it is a favourite for members returning from injury, those with sore knees or backs, and anyone who wants a hard workout without the pounding.",
-    ],
-    flow: [
-      { minutes: "5 min", title: "Water walk", text: "Walking and arm sweeps to get used to the water." },
-      { minutes: "15 min", title: "Cardio intervals", text: "Jogs, jumping jacks and kicks against the water." },
-      { minutes: "15 min", title: "Strength", text: "Pushes, pulls and lunges using the water's resistance." },
-      { minutes: "10 min", title: "Stretch and float", text: "Gentle stretches and a calm finish." },
-    ],
-    benefits: [
-      { icon: ShieldCheck, title: "Low impact", text: "Easy on knees, hips and back while still working hard." },
-      { icon: Waves, title: "Full body", text: "Water resists every movement, in every direction." },
-      { icon: HeartPulse, title: "Heart health", text: "Steady cardio without overheating." },
-      { icon: Droplets, title: "Recovery", text: "A good active-recovery day between harder sessions." },
-    ],
-    goodFor: ["Joint pain or returning from injury", "Older members", "Non-swimmers", "Anyone wanting a gentler cardio day"],
-    note: "Pool locations and timings are shared when you book. Confirm with your doctor if you are recovering from an injury.",
   },
   {
     slug: "pilates",

@@ -1,0 +1,217 @@
+/**
+ * 1% Daily Healthy Wealthy: class timetable and bookings in the Google Sheet.
+ *
+ * Add this as a second file in the same Apps Script project as forms.gs
+ * (Files > + > Script, name it "classes"). Then run setupClasses once.
+ *
+ * Tabs the admin edits:
+ *   Classes        one row per class: ID, name, Active/Paused, Meet link, teacher, length
+ *   Schedule       one row per time: class ID, days ("Mon to Sat", "Tue, Thu, Sat", "Daily"), time ("05:30")
+ *   Cancellations  one row per cancelled day: date, class ID (or All), reason
+ * Tabs the website fills in (view only):
+ *   Class bookings, Nightly schedule, Email log
+ *
+ * The website reads the timetable from here every 2 minutes, so edits show up on the site and
+ * in the emails within about 2 minutes. Pausing a class hides it on the site, closes booking,
+ * and tells anyone already booked; its old rows stay in the sheet, greyed out.
+ */
+
+var CLASS_TABS = {
+  classes: { name: "Classes", headers: ["Class ID", "Name", "Status", "Meet link", "Teacher", "Duration (min)", "Notes"] },
+  schedule: { name: "Schedule", headers: ["Class ID", "Days", "Time (IST, 24h)", "Notes"] },
+  cancel: { name: "Cancellations", headers: ["Date (YYYY-MM-DD)", "Class ID or All", "Reason (shown in the email)"] },
+  bookings: {
+    name: "Class bookings",
+    headers: ["Booking ID", "Booked at (IST)", "Name", "Phone", "Email", "Place", "Class", "Session", "Status", "Nightly schedule"],
+  },
+  subs: { name: "Nightly schedule", headers: ["ID", "Since (IST)", "Name", "Email", "Phone", "Place", "Status"] },
+  log: { name: "Email log", headers: ["Time (IST)", "To", "Type", "Booking or subscriber ID", "Result", "Detail"] },
+};
+
+var CLASS_TYPES = { timetable: 1, booking: 1, subscriber: 1, status: 1, emaillog: 1 };
+
+var DEFAULT_CLASSES = [
+  ["yoga", "Yoga", "Active", "", "", 60, ""],
+  ["zumba", "Zumba", "Active", "", "", 60, ""],
+  ["meditation", "Meditation", "Active", "", "", 60, ""],
+  ["pilates", "Pilates", "Active", "", "", 60, ""],
+  ["strength-hiit", "Strength & HIIT", "Active", "", "", 60, ""],
+];
+var DEFAULT_SCHEDULE = [
+  ["yoga", "Mon to Sat", "05:30", ""],
+  ["zumba", "Tue, Thu, Sat", "07:15", ""],
+  ["meditation", "Daily", "06:00", "Morning"],
+  ["meditation", "Daily", "21:30", "Night"],
+  ["pilates", "Mon, Wed, Fri", "07:15", ""],
+  ["strength-hiit", "Tue, Thu, Sat", "06:00", ""],
+];
+
+/* Called from doPost in forms.gs for the class types. */
+function handleClass(type, d) {
+  if (type === "timetable") return readTimetable_();
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    if (type === "booking") {
+      appendClassRow_(CLASS_TABS.bookings, [d.id, d.at, d.name, d.phone, d.email, d.place, d.cls, d.session, d.status, d.daily]);
+    } else if (type === "subscriber") {
+      upsertSubscriber_(d);
+    } else if (type === "status") {
+      setStatuses_(d || []);
+    } else if (type === "emaillog") {
+      appendClassRow_(CLASS_TABS.log, [d.at, d.to, d.type, d.ref, d.result, d.detail]);
+    }
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ---------------- Reading the timetable ---------------- */
+
+function readTimetable_() {
+  var ss = book();
+  var tz = ss.getSpreadsheetTimeZone();
+  var rows = function (conf) {
+    var sh = ss.getSheetByName(conf.name);
+    if (!sh || sh.getLastRow() < 2) return [];
+    return sh.getRange(2, 1, sh.getLastRow() - 1, conf.headers.length).getValues();
+  };
+  var text = function (v, fmt) {
+    if (v instanceof Date) return Utilities.formatDate(v, tz, fmt);
+    return String(v == null ? "" : v).trim();
+  };
+  var classes = rows(CLASS_TABS.classes)
+    .filter(function (r) { return r[0] || r[1]; })
+    .map(function (r) {
+      return { id: text(r[0]), name: text(r[1]), status: text(r[2]) || "Active", meet: text(r[3]), teacher: text(r[4]), duration: Number(r[5]) || 60 };
+    });
+  var slots = rows(CLASS_TABS.schedule)
+    .filter(function (r) { return r[0] && r[2] !== ""; })
+    .map(function (r) {
+      return { id: text(r[0]), days: text(r[1]), time: text(r[2], "HH:mm") };
+    });
+  var cancellations = rows(CLASS_TABS.cancel)
+    .filter(function (r) { return r[0]; })
+    .map(function (r) {
+      return { date: text(r[0], "yyyy-MM-dd"), id: text(r[1]) || "All", reason: text(r[2]) };
+    });
+  return { ok: true, classes: classes, slots: slots, cancellations: cancellations };
+}
+
+/* ---------------- Writing ---------------- */
+
+function classSheet_(conf) {
+  var ss = book();
+  var sh = ss.getSheetByName(conf.name);
+  if (!sh) sh = ss.insertSheet(conf.name);
+  if (sh.getLastRow() === 0) {
+    sh.appendRow(conf.headers);
+    sh.getRange(1, 1, 1, conf.headers.length).setFontWeight("bold").setBackground("#021b45").setFontColor("#ffffff");
+    sh.setFrozenRows(1);
+    sh.getRange("A:Z").setNumberFormat("@");
+  }
+  return sh;
+}
+
+function appendClassRow_(conf, values) {
+  classSheet_(conf).appendRow(values.map(safe));
+}
+
+function findRow_(sh, id) {
+  if (!id || sh.getLastRow() < 2) return 0;
+  var hit = sh.getRange(2, 1, sh.getLastRow() - 1, 1).createTextFinder(String(id)).matchEntireCell(true).findNext();
+  return hit ? hit.getRow() : 0;
+}
+
+function setStatuses_(list) {
+  var sh = classSheet_(CLASS_TABS.bookings);
+  var col = CLASS_TABS.bookings.headers.indexOf("Status") + 1;
+  list.forEach(function (c) {
+    var row = findRow_(sh, c.id);
+    if (row) sh.getRange(row, col).setValue(safe(c.status));
+  });
+}
+
+function upsertSubscriber_(d) {
+  var sh = classSheet_(CLASS_TABS.subs);
+  var row = findRow_(sh, d.id);
+  if (row) {
+    sh.getRange(row, 7).setValue(safe(d.status));
+    if (d.name) sh.getRange(row, 3, 1, 4).setValues([[d.name, d.email, d.phone, d.place].map(safe)]);
+  } else {
+    sh.appendRow([d.id, d.at, d.name, d.email, d.phone, d.place, d.status].map(safe));
+  }
+}
+
+/* ---------------- Setup (run once from the editor) ---------------- */
+
+/** Creates the class tabs, fills in the current timetable, and adds dropdowns and greying. */
+function setupClasses() {
+  var classes = classSheet_(CLASS_TABS.classes);
+  if (classes.getLastRow() === 1) classes.getRange(2, 1, DEFAULT_CLASSES.length, 7).setValues(DEFAULT_CLASSES);
+  var schedule = classSheet_(CLASS_TABS.schedule);
+  if (schedule.getLastRow() === 1) schedule.getRange(2, 1, DEFAULT_SCHEDULE.length, 4).setValues(DEFAULT_SCHEDULE);
+  var cancel = classSheet_(CLASS_TABS.cancel);
+  ["bookings", "subs", "log"].forEach(function (k) { classSheet_(CLASS_TABS[k]); });
+
+  // Status: Active or Paused.
+  classes.getRange("C2:C").setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(["Active", "Paused"], true).setAllowInvalid(false).build());
+  classes.getRange("F2:F").setNumberFormat("0");
+  // Schedule and Cancellations: pick a class from the Classes tab.
+  schedule.getRange("A2:A").setDataValidation(SpreadsheetApp.newDataValidation().requireValueInRange(classes.getRange("A2:A"), true).setAllowInvalid(false).build());
+  refreshCancelDropdown();
+  cancel.getRange("A2:A").setNumberFormat("yyyy-mm-dd");
+
+  // Grey out paused classes and cancelled bookings (the data stays, it just reads as inactive).
+  var grey = function (sh, range, formula) {
+    var rules = sh.getConditionalFormatRules().filter(function (r) {
+      return !r.getBooleanCondition() || r.getBooleanCondition().getCriteriaValues()[0] !== formula;
+    });
+    rules.push(SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied(formula).setFontColor("#9aa0a6").setBackground("#f1f3f4").setRanges([sh.getRange(range)]).build());
+    sh.setConditionalFormatRules(rules);
+  };
+  grey(classes, "A2:G", '=$C2="Paused"');
+  grey(classSheet_(CLASS_TABS.bookings), "A2:J", '=LEFT($I2,9)="Cancelled"');
+  grey(classSheet_(CLASS_TABS.subs), "A2:G", '=$G2="Unsubscribed"');
+  SpreadsheetApp.getActive() && SpreadsheetApp.getActive().toast("Class tabs are ready.", "Healthy Wealthy", 5);
+}
+
+/** The Cancellations "Class ID or All" dropdown. Run again after adding a class. */
+function refreshCancelDropdown() {
+  var ids = classSheet_(CLASS_TABS.classes).getRange("A2:A").getValues().map(function (r) { return String(r[0]).trim(); }).filter(String);
+  classSheet_(CLASS_TABS.cancel)
+    .getRange("B2:B")
+    .setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(["All"].concat(ids), true).setAllowInvalid(false).build());
+}
+
+/* A "Healthy Wealthy" menu in the sheet, for the admin. */
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu("Healthy Wealthy")
+    .addItem("Check the timetable", "checkTimetable")
+    .addItem("Update the class dropdowns", "refreshCancelDropdown")
+    .addToUi();
+}
+
+/** Shows what the website will read, and flags rows it cannot understand. */
+function checkTimetable() {
+  var t = readTimetable_();
+  var problems = [];
+  var ids = t.classes.map(function (c) { return c.id; });
+  t.slots.forEach(function (s, i) {
+    if (ids.indexOf(s.id) < 0) problems.push("Schedule row " + (i + 2) + ": class ID '" + s.id + "' is not in Classes.");
+    if (!/^\d{1,2}[:.]\d{2}(\s*[ap]m)?$/i.test(s.time)) problems.push("Schedule row " + (i + 2) + ": time '" + s.time + "' should look like 05:30 or 17:15.");
+    if (!s.days) problems.push("Schedule row " + (i + 2) + ": Days is empty.");
+  });
+  t.classes.forEach(function (c, i) {
+    if (c.status === "Active" && !/^https:\/\/meet\.google\.com\//.test(c.meet)) problems.push("Classes row " + (i + 2) + ": " + c.name + " has no Google Meet link yet.");
+  });
+  var active = t.classes.filter(function (c) { return c.status === "Active"; }).length;
+  SpreadsheetApp.getUi().alert(
+    "Timetable check",
+    active + " active classes, " + t.slots.length + " class times, " + t.cancellations.length + " cancellations.\n\n" +
+      (problems.length ? "To fix:\n- " + problems.join("\n- ") : "Everything looks good."),
+    SpreadsheetApp.getUi().ButtonSet.OK
+  );
+}

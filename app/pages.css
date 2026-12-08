@@ -1005,3 +1005,54 @@ a.pg__row:hover {
 .jp__field--wide {
   grid-column: 1 / -1;
 }
+
+/* ---------- Class booking form (components/BookModal.tsx) ---------- */
+.bk__select {
+  flex: 1;
+  min-width: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  outline: none;
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a3a3a3' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 2px center;
+  font: inherit;
+  font-size: var(--t-body);
+  padding: calc(14px * var(--k)) 22px calc(14px * var(--k)) 0;
+  color: var(--ink);
+  cursor: pointer;
+  color-scheme: dark;
+}
+
+.bk__select option {
+  color: #f4eee4;
+  background: #141416;
+}
+
+.bk__daily {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 18px;
+  font-size: var(--t-small, 14px);
+  color: var(--ink-soft, #d5d1ca);
+  cursor: pointer;
+}
+
+.bk__daily input {
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  flex: none;
+  accent-color: var(--accent);
+}
+
+.btn[disabled] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (max-width: 560px) {
+  .bk__select {
+    font-size: 16px;
+  }
+}

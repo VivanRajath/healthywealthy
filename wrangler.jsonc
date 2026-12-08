@@ -1,6 +1,7 @@
 {
   // Static site: `npm run build` exports to ./out and Workers serves it as static assets.
-  // Only /api/* runs the Worker (live market data); every other request goes straight to the files.
+  // Only /api/* (market data, forms, class timetable), /join/* (class links in emails) and
+  // /unsubscribe/* run the Worker; every other request goes straight to the files.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "healthywealthy",
   "compatibility_date": "2026-11-13",
@@ -8,7 +9,7 @@
   "assets": {
     "directory": "./out",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"],
+    "run_worker_first": ["/api/*", "/join/*", "/unsubscribe/*"],
     "not_found_handling": "404-page"
   },
   // Rate limit for /api/*: each visitor (by IP) may make 120 market data requests a minute.
@@ -18,7 +19,12 @@
     { "name": "API_LIMIT", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } },
     { "name": "FORM_LIMIT", "namespace_id": "1002", "simple": { "limit": 6, "period": 60 } }
   ],
-  // SHEETS_URL and FORM_SECRET are secrets (Cloudflare dashboard or `wrangler secret put`), never in this file.
+  // Class bookings, nightly-schedule subscribers and the email log (schema: worker/schema.sql).
+  "d1_databases": [{ "binding": "DB", "database_name": "healthywealthy", "database_id": "8d57f3e0-3628-4f2b-9c9b-3b9e61fdc5ac" }],
+  // Every 5 minutes: 30-minute class reminders and cancellation notices.
+  // 15:30 UTC = 21:00 IST: tomorrow's class schedule to subscribers.
+  "triggers": { "crons": ["*/5 * * * *", "30 15 * * *"] },
+  // SHEETS_URL, FORM_SECRET and BREVO_KEY are secrets (Cloudflare dashboard or `wrangler secret put`), never in this file.
   "observability": { "enabled": true },
   // Custom domains are attached on every deploy. DNS and SSL are created by Cloudflare.
   "routes": [

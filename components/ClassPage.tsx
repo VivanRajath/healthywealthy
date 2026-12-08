@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { ArrowLeft, ArrowUpRight, Clock, CalendarDays, MapPin, Gauge, Dumbbell, Users, Check, Info } from "lucide-react";
 import { classes, getClass } from "@/lib/classes";
@@ -9,10 +9,12 @@ import { ParallaxImage, Reveal, SplitHeading, ease } from "./Motion";
 import { BookModal } from "./BookModal";
 import { Orb } from "./SButton";
 import { useMode } from "./ModeProvider";
+import { useTimetable } from "@/lib/useTimetable";
+import { classOf, clock, relDay, slotsText, startsIn, upcoming } from "@/lib/sessions";
 
-function BookButton({ onClick, label = "Book now" }: { onClick: () => void; variant?: "light" | "dark"; label?: string }) {
+function BookButton({ onClick, label = "Book now", disabled }: { onClick: () => void; variant?: "light" | "dark"; label?: string; disabled?: boolean }) {
   return (
-    <button className="btn btn--orb" onClick={onClick}>
+    <button className="btn btn--orb" onClick={onClick} disabled={disabled}>
       {label}
       <Orb />
     </button>
@@ -34,12 +36,25 @@ export function ClassPage({ slug }: { slug: string }) {
   const copyY = useTransform(p, [0, 1], reduce ? [0, 0] : [0, -120]);
   const copyOpacity = useTransform(p, [0.1, 0.7], [1, 0]);
 
-  const others = classes.filter((x) => x.slug !== c.slug);
-  const when = `${c.facts.schedule}, ${c.facts.where}`;
+  // Live timetable from the admin's sheet: times, pauses and the next session.
+  const { t, now } = useTimetable();
+  const live = classOf(t, c.slug);
+  const paused = !!live && live.status !== "Active";
+  const schedule = slotsText(t, c.slug) || c.facts.schedule;
+  const next = upcoming(t, now, { slug: c.slug })[0];
+  const nextText = next ? `${relDay(next.date, now)}, ${clock(next.time)}${startsIn(next, now) ? ` (${startsIn(next, now).toLowerCase()})` : ""}` : "";
+  const bookLabel = paused ? "Paused for now" : undefined;
+  const hiddenSlugs = new Set(t.classes.filter((x) => x.status !== "Active").map((x) => x.slug));
+  const others = classes.filter((x) => x.slug !== c.slug && !hiddenSlugs.has(x.slug));
+
+  // Links from emails ("Book the next class") end in #book and open the form.
+  useEffect(() => {
+    if (window.location.hash === "#book") setOpen(true);
+  }, []);
 
   const facts = [
-    { icon: Clock, label: "Duration", value: c.facts.duration },
-    { icon: CalendarDays, label: "When", value: c.facts.schedule },
+    { icon: Clock, label: "Duration", value: live ? `${live.duration} min` : c.facts.duration },
+    { icon: CalendarDays, label: "When", value: paused ? "Paused for now" : schedule },
     { icon: MapPin, label: "Where", value: c.facts.where },
     { icon: Users, label: "Level", value: c.facts.level },
     { icon: Dumbbell, label: "You need", value: c.facts.equipment },
@@ -94,8 +109,8 @@ export function ClassPage({ slug }: { slug: string }) {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, delay: 0.7, ease }}
           >
-            <BookButton onClick={book} />
-            <span className="ch__free">Free for members</span>
+            <BookButton onClick={book} disabled={paused} label={bookLabel} />
+            <span className="ch__free">{paused ? "Back soon" : "Free for members"}</span>
           </motion.div>
         </motion.div>
 
@@ -139,7 +154,7 @@ export function ClassPage({ slug }: { slug: string }) {
             <p className="cabout__p">{c.about[0]}</p>
           </Reveal>
           <Reveal delay={0.25}>
-            <BookButton onClick={book} variant="dark" label={`Book ${c.name}`} />
+            <BookButton onClick={book} variant="dark" label={bookLabel || `Book ${c.name}`} disabled={paused} />
           </Reveal>
         </div>
         <div className="cabout__media">
@@ -215,20 +230,21 @@ export function ClassPage({ slug }: { slug: string }) {
           )}
         </div>
 
-        <Reveal className="cbook">
+        <Reveal className="cbook" id="book">
           <span className="corner corner--tl" />
           <span className="corner corner--br" />
-          <span className="cbook__eyebrow">Next session</span>
+          <span className="cbook__eyebrow">{paused ? "Paused for now" : "Next session"}</span>
           <h3 className="cbook__title">{c.name}</h3>
           <p className="cbook__when">
             <CalendarDays size={16} aria-hidden />
-            {c.facts.schedule}
+            {paused ? "Not running at the moment" : nextText || schedule}
           </p>
+          {!paused && nextText && <p className="cbook__where">{schedule}</p>}
           <p className="cbook__where">
             <MapPin size={16} aria-hidden />
             {c.facts.where}
           </p>
-          <BookButton onClick={book} label="Book now" variant="light" />
+          <BookButton onClick={book} label={bookLabel || "Book now"} variant="light" disabled={paused} />
         </Reveal>
       </section>
 
@@ -255,7 +271,7 @@ export function ClassPage({ slug }: { slug: string }) {
         </div>
       </section>
 
-      <BookModal open={open} onClose={close} className={c.name} when={when} />
+      <BookModal open={open} onClose={close} slug={c.slug} />
     </>
   );
 }

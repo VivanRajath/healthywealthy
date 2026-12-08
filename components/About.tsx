@@ -6,6 +6,7 @@ import { ArrowUpRight } from "lucide-react";
 import { useMode } from "./ModeProvider";
 import { ease } from "./Motion";
 import { img, srcset, type Mode } from "@/lib/content";
+import { classes } from "@/lib/classes";
 
 /* About the club: two tall photo panels, one per side, then three figures that count up. */
 
@@ -35,7 +36,7 @@ const sides: { mode: Mode; num: string; label: string; title: string; text: stri
 ];
 
 const figures = [
-  { to: 6, prefix: "", suffix: "", label: "Live classes" },
+  { to: classes.length, prefix: "", suffix: "", label: "Live classes" },
   { to: 0, prefix: "₹", suffix: "", label: "Joining fee" },
   { to: 50, prefix: "", suffix: "%", label: "Profit share, nothing else" },
 ];
