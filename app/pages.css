@@ -1060,3 +1060,44 @@ a.pg__row:hover {
 .bk__daily--next {
   margin-top: 10px;
 }
+
+/* ---------- /leaderboards ---------- */
+.lb {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: clamp(28px, 5vw, 72px);
+  align-items: start;
+  margin-top: clamp(28px, 4vw, 48px);
+}
+
+.lb__rules ul {
+  list-style: none;
+  margin: 14px 0 28px;
+  padding: 0;
+}
+
+.lb__rules li {
+  display: flex;
+  gap: 14px;
+  padding: 16px 0;
+  border-top: 1px dashed var(--line);
+}
+
+.lb__rules h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.lb__rules p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+@media (max-width: 900px) {
+  .lb {
+    grid-template-columns: 1fr;
+  }
+}

@@ -18,6 +18,7 @@ const links: { href: string; label: string; mode?: Mode }[] = [
   { href: "/#health", label: "Health", mode: "health" },
   { href: "/#classes", label: "Classes", mode: "health" },
   { href: "/#challenge", label: "Challenge", mode: "health" },
+  { href: "/leaderboards", label: "Leaderboard", mode: "health" },
   { href: "/#wealth", label: "Wealth", mode: "wealth" },
   { href: "/#markets", label: "Markets", mode: "wealth" },
   { href: "/#faq", label: "Questions" },
