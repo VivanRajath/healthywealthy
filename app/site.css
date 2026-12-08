@@ -2950,3 +2950,28 @@ html.is-ready .hero__switch {
     display: none;
   }
 }
+
+/* Leaderboard: empty state and last update (components/Challenge.tsx) */
+.board__empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 18px;
+  padding: 16px 0;
+  border-top: 1px dashed var(--line);
+  border-bottom: 1px dashed var(--line);
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.board__empty svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.board__updated {
+  margin: 10px 0 18px;
+  color: var(--muted);
+  font-size: 13px;
+}

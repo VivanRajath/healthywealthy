@@ -7,24 +7,24 @@ import { ease } from "./Motion";
 import { Orb } from "./SButton";
 import { useClubDay, challengeDay } from "@/lib/launch";
 
-/* Placeholder leaderboard. Replace with real member data from the backend. */
-const month = [
-  { name: "Ananya R.", city: "Pune", streak: 14, consistency: 100, side: "Both" },
-  { name: "Rohit M.", city: "Bengaluru", streak: 14, consistency: 100, side: "Health" },
-  { name: "Fatima S.", city: "Hyderabad", streak: 13, consistency: 96, side: "Health" },
-  { name: "Karan V.", city: "Delhi", streak: 12, consistency: 93, side: "Both" },
-  { name: "Meera I.", city: "Chennai", streak: 12, consistency: 89, side: "Health" },
-  { name: "Arjun P.", city: "Mumbai", streak: 11, consistency: 86, side: "Both" },
-];
+/* The real leaderboard from /api/leaderboard: rebuilt every night at 9 pm IST from class attendance (worker/leaderboard.js). */
+type Row = { name: string; city: string; streak: number; best: number; monthDays: number; totalDays: number; consistency: number };
+type Board = { updatedAt: number; monthBoard: Row[]; allBoard: Row[] };
 
-const allTime = [
-  { name: "Rohit M.", city: "Bengaluru", streak: 212, consistency: 97, side: "Health" },
-  { name: "Ananya R.", city: "Pune", streak: 188, consistency: 95, side: "Both" },
-  { name: "Sanjay K.", city: "Jaipur", streak: 160, consistency: 92, side: "Health" },
-  { name: "Fatima S.", city: "Hyderabad", streak: 141, consistency: 90, side: "Health" },
-  { name: "Leela N.", city: "Kochi", streak: 133, consistency: 88, side: "Both" },
-  { name: "Karan V.", city: "Delhi", streak: 120, consistency: 86, side: "Both" },
-];
+function useBoard() {
+  const [b, setB] = useState<Board | null>(null);
+  useEffect(() => {
+    let off = false;
+    fetch("/api/leaderboard")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => !off && setB(j || { updatedAt: 0, monthBoard: [], allBoard: [] }))
+      .catch(() => !off && setB({ updatedAt: 0, monthBoard: [], allBoard: [] }));
+    return () => {
+      off = true;
+    };
+  }, []);
+  return b;
+}
 
 /* The club launched on 6 December 2026, so there are no past winners yet. Add them here as months finish. */
 const winners: { month: string; theme: string; name: string }[] = [];
@@ -60,11 +60,12 @@ function Count({ to, suffix }: { to: number; suffix: string }) {
 export function Challenge() {
   const [board, setBoard] = useState<"month" | "all">("month");
   const reduce = useReducedMotion();
-  // Counts follow the launch date: day 1 is 6 December 2026. Placeholder streaks never exceed the days so far.
+  // Counts follow the launch date: day 1 is 6 December 2026.
   const club = useClubDay();
   const TODAY = challengeDay(club);
-  const cap = (list: typeof month, max: number) => list.map((r) => ({ ...r, streak: Math.min(r.streak, Math.max(max, 1)) }));
-  const rows = board === "month" ? cap(month, TODAY) : cap(allTime, club);
+  const data = useBoard();
+  const rows = data ? (board === "month" ? data.monthBoard : data.allBoard) : [];
+  const updated = data && data.updatedAt ? new Date(data.updatedAt + 330 * 60000) : null;
   const stats = [
     { label: "Current streak", to: TODAY, suffix: "" },
     { label: "Best streak", to: TODAY, suffix: "" },
@@ -135,7 +136,13 @@ export function Challenge() {
                 </button>
               </div>
             </div>
-            <ol className="board__list">
+            {data && !rows.length && (
+              <p className="board__empty">
+                <Trophy size={16} strokeWidth={1.7} aria-hidden />
+                The board fills in from the first classes. It updates every night at 9 pm.
+              </p>
+            )}
+            <ol className="board__list" aria-busy={!data}>
               {rows.map((r, i) => (
                 <motion.li
                   key={board + r.name}
@@ -150,16 +157,24 @@ export function Challenge() {
                   <span className="who">
                     {r.name}
                     <small>
-                      {r.city}, {r.side}, {r.consistency}% consistent
+                      {r.city ? `${r.city}, ` : ""}
+                      {board === "month"
+                        ? `${r.monthDays} ${r.monthDays === 1 ? "day" : "days"} this month, ${r.consistency}% consistent`
+                        : `${r.totalDays} ${r.totalDays === 1 ? "day" : "days"} in all, best streak ${r.best}`}
                     </small>
                   </span>
-                  <b>
+                  <b aria-label={`Current streak ${r.streak} days`}>
                     <Flame size={14} aria-hidden />
                     {r.streak}
                   </b>
                 </motion.li>
               ))}
             </ol>
+            {updated && (
+              <p className="board__updated">
+                Updated {updated.getUTCDate()} {updated.toLocaleString("en-GB", { month: "short", timeZone: "UTC" })}, 9 pm. Next update tonight at 9 pm.
+              </p>
+            )}
             <p className="label">Past monthly winners</p>
             <ul className="winners">
               {winners.length ? (

@@ -85,7 +85,7 @@ async function callSheet(env, type, data) {
 }
 
 /* Copies to the sheet never hold up the visitor or the cron. */
-const mirror = (env, ctx, type, data) => {
+export const mirror = (env, ctx, type, data) => {
   const p = callSheet(env, type, data).catch((e) => console.log("sheet mirror failed", type, String(e)));
   if (ctx && ctx.waitUntil) ctx.waitUntil(p);
   return p;

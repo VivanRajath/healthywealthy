@@ -12,7 +12,8 @@
  * Tabs the website fills in (view only):
  *   Class bookings, Nightly schedule, Class reminders (before every <class>),
  *   Attendance (who opened a join link: the leaderboard's source) plus one
- *   "<Class> attendance" tab per class, made on its first attendee, Email log
+ *   "<Class> attendance" tab per class, made on its first attendee, Leaderboard (month) and
+ *   Leaderboard (all time), rewritten every night at 9 pm, Email log
  *
  * The website reads the timetable from here every 2 minutes, so edits show up on the site and
  * in the emails within about 2 minutes. Pausing a class hides it on the site, closes booking,
@@ -30,6 +31,8 @@ var CLASS_TABS = {
   subs: { name: "Nightly schedule", headers: ["ID", "Since (IST)", "Name", "Email", "Phone", "Place", "Status"] },
   csubs: { name: "Class reminders", headers: ["ID", "Since (IST)", "Name", "Email", "Phone", "Place", "Class", "Status"] },
   attendance: { name: "Attendance", headers: ["Date", "Time", "Class", "Teacher", "Name", "Email", "Phone", "Joined at (IST)", "Came from"] },
+  boardMonth: { name: "Leaderboard (month)", headers: ["Rank", "Name", "Email", "Phone", "City", "Days this month", "Days all time", "Current streak", "Best streak", "Consistency (month)", "Classes joined", "Favourite class"] },
+  boardAll: { name: "Leaderboard (all time)", headers: ["Rank", "Name", "Email", "Phone", "City", "Days this month", "Days all time", "Current streak", "Best streak", "Consistency (month)", "Classes joined", "Favourite class"] },
   log: { name: "Email log", headers: ["Time (IST)", "To", "Type", "Booking or subscriber ID", "Result", "Detail"] },
 };
 
@@ -44,7 +47,7 @@ function classBook() {
   return id ? SpreadsheetApp.openById(id.trim()) : book();
 }
 
-var CLASS_TYPES = { timetable: 1, booking: 1, subscriber: 1, classsub: 1, attendance: 1, status: 1, emaillog: 1 };
+var CLASS_TYPES = { timetable: 1, booking: 1, subscriber: 1, classsub: 1, attendance: 1, leaderboard: 1, status: 1, emaillog: 1 };
 
 var DEFAULT_CLASSES = [
   ["yoga", "Yoga", "Active", "", "", 60, ""],
@@ -81,6 +84,9 @@ function handleClass(type, d) {
       var att = [d.date, d.time, d.cls, d.teacher, d.name, d.email, d.phone, d.at, d.via];
       appendClassRow_(CLASS_TABS.attendance, att);
       appendClassRow_({ name: String(d.cls).replace(/[\[\]*?\/\:]/g, " ").trim() + " attendance", headers: CLASS_TABS.attendance.headers }, att);
+    } else if (type === "leaderboard") {
+      writeBoard_(CLASS_TABS.boardMonth, d.month || [], d.updated);
+      writeBoard_(CLASS_TABS.boardAll, d.all || [], d.updated);
     } else if (type === "emaillog") {
       appendClassRow_(CLASS_TABS.log, [d.at, d.to, d.type, d.ref, d.result, d.detail]);
     }
@@ -178,6 +184,15 @@ function upsertClassSub_(d) {
   }
 }
 
+/* The leaderboard tabs are rewritten in full every night at 9 pm (by the website). */
+function writeBoard_(conf, rows, updated) {
+  var sh = classSheet_(conf);
+  var width = conf.headers.length;
+  if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, width).clearContent();
+  if (rows.length) sh.getRange(2, 1, rows.length, width).setValues(rows.map(function (r) { return r.map(safe); }));
+  sh.getRange(1, width + 2).setValue("Updated " + (updated || "") + " IST").setFontStyle("italic").setFontColor("#6b7280");
+}
+
 /* ---------------- Setup (run once from the editor) ---------------- */
 
 /** Creates the class tabs, fills in the current timetable, and adds dropdowns and greying. */
@@ -187,7 +202,7 @@ function setupClasses() {
   var schedule = classSheet_(CLASS_TABS.schedule);
   if (schedule.getLastRow() === 1) schedule.getRange(2, 1, DEFAULT_SCHEDULE.length, 4).setValues(DEFAULT_SCHEDULE);
   var cancel = classSheet_(CLASS_TABS.cancel);
-  ["bookings", "subs", "csubs", "attendance", "log"].forEach(function (k) { classSheet_(CLASS_TABS[k]); });
+  ["bookings", "subs", "csubs", "attendance", "boardMonth", "boardAll", "log"].forEach(function (k) { classSheet_(CLASS_TABS[k]); });
 
   // Status: Active or Paused.
   classes.getRange("C2:C").setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(["Active", "Paused"], true).setAllowInvalid(false).build());

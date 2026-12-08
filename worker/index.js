@@ -1,4 +1,5 @@
-import { book, join, nightly, publicTimetable, tick, unsubscribe } from "./classes.js";
+import { book, join, mirror, nightly, publicTimetable, tick, unsubscribe } from "./classes.js";
+import { leaderboardApi, rebuildBoard } from "./leaderboard.js";
 
 /*
   Live market data for the site.
@@ -348,6 +349,8 @@ export default {
     }
     // The class timetable from the sheet, without Meet links.
     if (url.pathname === "/api/timetable" && request.method === "GET") return publicTimetable(env, ctx);
+    // The challenge leaderboard, rebuilt every night at 9 pm.
+    if (url.pathname === "/api/leaderboard" && request.method === "GET") return leaderboardApi(env);
     // Everything else in the API only reads.
     if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "method not allowed" }, 0, 405, { Allow: "GET, HEAD" });
     // Long query strings are never needed and only make cache keys and logs bigger.
@@ -391,7 +394,10 @@ export default {
 
   // Cron (wrangler.jsonc): every 5 minutes for reminders, and 15:30 UTC (21:00 IST) for tomorrow's schedule.
   async scheduled(event, env, ctx) {
-    if (event.cron === "30 15 * * *") await nightly(env, ctx);
+    if (event.cron === "30 15 * * *") {
+      await rebuildBoard(env, ctx, mirror).catch((e) => console.log("leaderboard failed", String(e)));
+      await nightly(env, ctx);
+    }
     else await tick(env, ctx);
   },
 };
