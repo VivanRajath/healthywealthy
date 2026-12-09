@@ -3,6 +3,7 @@
 import { content } from "@/lib/content";
 import { NextUp } from "./NextUp";
 import { ClassGrid } from "./ClassGrid";
+import { Orb } from "./SButton";
 
 export function Health() {
   const c = content.health;
@@ -22,8 +23,8 @@ export function Health() {
         </h3>
         <ClassGrid />
         <p className="classes-all">
-          <a className="link" href="/classes/">
-            All classes and times
+          <a className="btn btn--orb" href="/classes/">
+            See all classes and times <Orb />
           </a>
         </p>
       </div>

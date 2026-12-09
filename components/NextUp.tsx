@@ -86,7 +86,7 @@ function Schedule({ list, onBook }: { list: Session[]; onBook: (s: Session) => v
             {d.rows.map((s) => {
               const cls = classOf(t, s.slug);
               return (
-                <li key={s.key}>
+                <li key={`${s.slug} ${s.key}`}>
                   <button type="button" onClick={() => onBook(s)}>
                     <span className="sched__time">{clock(s.time)}</span>
                     <span className="sched__name">
@@ -108,7 +108,17 @@ function Schedule({ list, onBook }: { list: Session[]; onBook: (s: Session) => v
 export function NextUp() {
   const { t, now } = useTimetable();
   const [booking, setBooking] = useState<{ slug: string; key: string } | null>(null);
+  // The page is built ahead of time, so times are only worked out in the browser (no mismatch with the built HTML).
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   const onBook = useCallback((s: Session) => setBooking({ slug: s.slug, key: s.key }), []);
+  if (!ready)
+    return (
+      <div className="health" aria-busy="true">
+        <div className="session session--photo" />
+        <div className="sched" />
+      </div>
+    );
   const list = upcoming(t, now, { days: 7 });
   const next = list[0];
   return (
