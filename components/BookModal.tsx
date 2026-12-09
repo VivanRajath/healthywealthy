@@ -149,7 +149,7 @@ export function BookModal({ open, onClose, slug, session }: { open: boolean; onC
             <div className="bm__done">
               <Dialog.Title className="bm__title">{cls && cls.status !== "Active" ? `${name} is paused for now.` : `No upcoming ${name} classes.`}</Dialog.Title>
               <p id="bk-lead">Please pick another class, or message us on WhatsApp and we will help.</p>
-              <a className="btn btn--ghost bm__btn" href="/#classes" onClick={onClose}>
+              <a className="btn btn--ghost bm__btn" href="/classes/" onClick={onClose}>
                 See all classes
               </a>
             </div>

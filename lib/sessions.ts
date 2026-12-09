@@ -5,7 +5,7 @@
   is used until the sheet answers. Plain TypeScript with no imports, so both sides can use it.
 */
 
-export type ClassRow = { slug: string; name: string; status: "Active" | "Paused"; teacher: string; duration: number };
+export type ClassRow = { slug: string; name: string; status: "Active" | "Paused"; teacher: string; duration: number; summary?: string; image?: string };
 export type SlotRow = { slug: string; days: string; time: string };
 export type CancelRow = { date: string; slug: string; reason: string };
 export type Timetable = { classes: ClassRow[]; slots: SlotRow[]; cancellations: CancelRow[] };

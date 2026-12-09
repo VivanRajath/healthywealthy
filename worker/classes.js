@@ -97,6 +97,14 @@ const TT_KEY = "https://timetable.internal/v1";
 const TT_STALE = "https://timetable.internal/stale";
 const TT_FOR = 120;
 
+/* A class photo link from the sheet: https only. A Google Drive share link is turned into a direct image link. */
+function imageUrl(v) {
+  const s = String(v || "").trim();
+  const drive = s.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{20,})/);
+  if (drive) return `https://lh3.googleusercontent.com/d/${drive[1]}=w1600`;
+  return /^https:\/\/[^\s"'<>]+$/i.test(s) ? s.slice(0, 500) : "";
+}
+
 function normalise(raw) {
   const classes = (raw.classes || [])
     .map((c) => ({
@@ -106,6 +114,8 @@ function normalise(raw) {
       teacher: String(c.teacher || "").trim(),
       duration: Math.min(240, Math.max(10, Number(c.duration) || 60)),
       meet: String(c.meet || "").trim(),
+      summary: String(c.summary || "").replace(/\s+/g, " ").trim().slice(0, 400),
+      image: imageUrl(c.image),
     }))
     .filter((c) => c.slug && c.name);
   const slots = (raw.slots || []).map((s) => ({ slug: slugify(s.id), days: String(s.days || ""), time: String(s.time || "") })).filter((s) => s.slug);

@@ -2975,3 +2975,158 @@ html.is-ready .hero__switch {
   color: var(--muted);
   font-size: 13px;
 }
+
+/* Health: next class on a photo (left) and the week's schedule (right). components/NextUp.tsx */
+.session--photo {
+  min-height: calc(520px * var(--k));
+  background: #0e0c0b;
+}
+
+.session > .session__photo,
+.session > .session__shade {
+  position: absolute;
+  inset: 0;
+}
+
+.session__photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.55;
+}
+
+.session__shade {
+  background: linear-gradient(180deg, rgba(14, 12, 11, 0.55) 0%, rgba(14, 12, 11, 0.35) 35%, rgba(14, 12, 11, 0.92) 100%);
+  pointer-events: none;
+}
+
+.session__name {
+  font: 400 calc(34px * var(--k)) / 1.1 var(--serif);
+  margin: 14px 0 0;
+}
+
+.session--photo .session__where {
+  margin-top: 6px;
+}
+
+.session__summary {
+  margin: 14px 0 0;
+  max-width: 46ch;
+  color: #e4ddd3;
+  line-height: 1.55;
+}
+
+.sched {
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: calc(28px * var(--k));
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.sched__empty {
+  margin: 0;
+  color: var(--muted);
+}
+
+.sched__date {
+  margin: 0 0 6px;
+  font: 500 12px / 1 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sun2);
+}
+
+.sched ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sched li + li {
+  border-top: 1px solid var(--line);
+}
+
+.sched button {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 84px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  cursor: pointer;
+}
+
+.sched__time {
+  font: 500 14px var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.sched__name {
+  display: flex;
+  flex-direction: column;
+  font-weight: 500;
+}
+
+.sched__name small {
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.sched__go {
+  font-size: 13px;
+  color: var(--muted);
+  transition: color 0.2s;
+}
+
+.sched button:hover .sched__go,
+.sched button:focus-visible .sched__go {
+  color: var(--sun2);
+}
+
+.sched button:focus-visible {
+  outline: 2px solid var(--sun2);
+  outline-offset: 2px;
+}
+
+.classes-all {
+  margin: 24px 0 0;
+}
+
+@media (max-width: 900px) {
+  .health {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .session--photo {
+    min-height: 0;
+  }
+
+  .session__name {
+    font-size: 26px;
+  }
+
+  .session__summary {
+    font-size: 14px;
+  }
+
+  .sched {
+    padding: 20px;
+    gap: 14px;
+  }
+
+  .sched button {
+    grid-template-columns: 72px 1fr auto;
+    padding: 10px 0;
+  }
+  /* Phones: only the next two days, to keep the page short. */
+  .sched__day:nth-child(n + 4) {
+    display: none;
+  }
+}

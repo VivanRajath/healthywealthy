@@ -21,7 +21,7 @@
  */
 
 var CLASS_TABS = {
-  classes: { name: "Classes", headers: ["Class ID", "Name", "Status", "Meet link", "Teacher", "Duration (min)", "Notes"] },
+  classes: { name: "Classes", headers: ["Class ID", "Name", "Status", "Meet link", "Teacher", "Duration (min)", "Notes", "Summary (shown on the website)", "Image link"] },
   schedule: { name: "Schedule", headers: ["Class ID", "Days", "Time (IST, 24h)", "Notes"] },
   cancel: { name: "Cancellations", headers: ["Date (YYYY-MM-DD)", "Class ID or All", "Reason (shown in the email)"] },
   bookings: {
@@ -113,7 +113,7 @@ function readTimetable_() {
   var classes = rows(CLASS_TABS.classes)
     .filter(function (r) { return r[0] || r[1]; })
     .map(function (r) {
-      return { id: text(r[0]), name: text(r[1]), status: text(r[2]) || "Active", meet: text(r[3]), teacher: text(r[4]), duration: Number(r[5]) || 60 };
+      return { id: text(r[0]), name: text(r[1]), status: text(r[2]) || "Active", meet: text(r[3]), teacher: text(r[4]), duration: Number(r[5]) || 60, summary: text(r[7]), image: text(r[8]) };
     });
   var slots = rows(CLASS_TABS.schedule)
     .filter(function (r) { return r[0] && r[2] !== ""; })
@@ -198,6 +198,9 @@ function writeBoard_(conf, rows, updated) {
 /** Creates the class tabs, fills in the current timetable, and adds dropdowns and greying. */
 function setupClasses() {
   var classes = classSheet_(CLASS_TABS.classes);
+  // Older sheets were made with fewer columns: add any new headings (Summary, Image link) without moving data.
+  var heads = CLASS_TABS.classes.headers;
+  classes.getRange(1, 1, 1, heads.length).setValues([heads]).setFontWeight("bold").setBackground("#021b45").setFontColor("#ffffff");
   if (classes.getLastRow() === 1) classes.getRange(2, 1, DEFAULT_CLASSES.length, 7).setValues(DEFAULT_CLASSES);
   var schedule = classSheet_(CLASS_TABS.schedule);
   if (schedule.getLastRow() === 1) schedule.getRange(2, 1, DEFAULT_SCHEDULE.length, 4).setValues(DEFAULT_SCHEDULE);
@@ -220,7 +223,7 @@ function setupClasses() {
     rules.push(SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied(formula).setFontColor("#9aa0a6").setBackground("#f1f3f4").setRanges([sh.getRange(range)]).build());
     sh.setConditionalFormatRules(rules);
   };
-  grey(classes, "A2:G", '=$C2="Paused"');
+  grey(classes, "A2:I", '=$C2="Paused"');
   grey(classSheet_(CLASS_TABS.bookings), "A2:J", '=LEFT($I2,9)="Cancelled"');
   grey(classSheet_(CLASS_TABS.subs), "A2:G", '=$G2="Unsubscribed"');
   grey(classSheet_(CLASS_TABS.csubs), "A2:H", '=$H2="Unsubscribed"');

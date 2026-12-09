@@ -61,7 +61,7 @@ export function Challenge() {
                 <p className="label">December theme</p>
                 <p className="chal__theme">Core and posture</p>
               </div>
-              <a className="btn btn--orb btn--sm" href="#join">
+              <a className="btn btn--orb btn--sm" href="/classes/">
                 Join the challenge <Orb />
               </a>
             </div>

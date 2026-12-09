@@ -79,7 +79,7 @@ export function ClassPage({ slug }: { slug: string }) {
         <div className="ch__shade" aria-hidden />
 
         <motion.div className="ch__copy" style={{ y: copyY, opacity: copyOpacity }}>
-          <a href="/#classes" className="ch__back" onClick={() => setMode("health")}>
+          <a href="/classes/" className="ch__back" onClick={() => setMode("health")}>
             <ArrowLeft size={16} aria-hidden />
             All classes
           </a>

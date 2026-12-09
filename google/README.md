@@ -87,7 +87,7 @@ The class booking system uses a second script file, `google/classes.gs`, in the 
 
 | Tab | What to do |
 | --- | --- |
-| Classes | One row per class. **Status**: Active or Paused. Paused hides the class on the site, stops new bookings and emails anyone already booked. Its old rows stay, greyed out. **Meet link**: change it any time; links already emailed follow the change. |
+| Classes | One row per class. **Status**: Active or Paused. Paused hides the class on the site, stops new bookings and emails anyone already booked. Its old rows stay, greyed out. **Meet link**: change it any time; links already emailed follow the change. **Teacher**, **Summary** and **Image link** show on the website (next class card, schedule, class tiles) within about 2 minutes. Image link: any https image, or a Google Drive file shared as "Anyone with the link". Leave blank to use the class photo. |
 | Schedule | One row per class time. **Days**: `Daily`, `Mon to Sat`, `Tue, Thu, Sat`, `Weekdays` or `Weekends`. **Time**: 24 hour India time, like `05:30` or `17:15`. Moving a time emails people booked on the old time. |
 | Cancellations | One row per day off: date, class ID (or `All`), and a reason that goes in the email. |
 

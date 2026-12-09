@@ -54,7 +54,7 @@ export default function LeaderboardsRoute() {
                   </li>
                 ))}
               </ul>
-              <a className="btn btn--orb" href="/#classes">
+              <a className="btn btn--orb" href="/classes/">
                 Book a class <Orb />
               </a>
             </div>
