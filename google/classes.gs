@@ -199,6 +199,7 @@ function writeBoard_(conf, rows, updated) {
 function setupClasses() {
   var classes = classSheet_(CLASS_TABS.classes);
   // Older sheets were made with fewer columns: add any new headings (Summary, Image link) without moving data.
+  installEditTrigger_();
   var heads = CLASS_TABS.classes.headers;
   classes.getRange(1, 1, 1, heads.length).setValues([heads]).setFontWeight("bold").setBackground("#021b45").setFontColor("#ffffff");
   if (classes.getLastRow() === 1) classes.getRange(2, 1, DEFAULT_CLASSES.length, 7).setValues(DEFAULT_CLASSES);
@@ -271,3 +272,43 @@ function checkTimetable() {
     Logger.log(msg);
   }
 }
+
+
+/* ---------------- Instant updates to the website ---------------- */
+
+var SITE_REFRESH_URL = "https://healthywealthy.club/api/timetable/refresh";
+
+/*
+  Runs whenever anyone edits the class spreadsheet (installed by setupClasses). An edit to the
+  Classes, Schedule or Cancellations tab sends the whole timetable to the website straight away,
+  so a new summary, teacher, time or Meet link shows within seconds. Edits to other tabs are ignored.
+  The 5-minute and 9 pm jobs carry on as before.
+*/
+function onClassesEdit(e) {
+  var name = e && e.range ? e.range.getSheet().getName() : "";
+  var watched = [CLASS_TABS.classes.name, CLASS_TABS.schedule.name, CLASS_TABS.cancel.name];
+  if (name && watched.indexOf(name) < 0) return;
+  pushTimetable();
+}
+
+/* Sends the timetable to the website now. Can also be run by hand from the editor. */
+function pushTimetable() {
+  var secret = PropertiesService.getScriptProperties().getProperty("FORM_SECRET");
+  var res = UrlFetchApp.fetch(SITE_REFRESH_URL, {
+    method: "post",
+    contentType: "application/json",
+    payload: JSON.stringify({ secret: secret, timetable: readTimetable_() }),
+    muteHttpExceptions: true,
+  });
+  Logger.log("Website update: " + res.getResponseCode() + " " + res.getContentText());
+}
+
+/* Adds the edit trigger on the class spreadsheet once (setupClasses calls this). */
+function installEditTrigger_() {
+  var id = classBook().getId();
+  var exists = ScriptApp.getProjectTriggers().some(function (t) {
+    return t.getHandlerFunction() === "onClassesEdit" && t.getTriggerSourceId() === id;
+  });
+  if (!exists) ScriptApp.newTrigger("onClassesEdit").forSpreadsheet(id).onEdit().create();
+}
+

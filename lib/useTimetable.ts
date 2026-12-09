@@ -5,7 +5,8 @@ import { DEFAULT_TIMETABLE, type Timetable } from "./sessions";
 
 /*
   The live class timetable from /api/timetable (the admin's Google Sheet, via the Worker).
-  One request is shared by every component on the page and refreshed every 5 minutes.
+  One request is shared by every component on the page and refreshed every minute,
+  and again when the visitor comes back to the tab, so sheet edits show up quickly.
   Until it arrives (and if it fails) the built-in timetable is used, so nothing jumps.
 */
 
@@ -17,7 +18,7 @@ let lastLoad = 0;
 const listeners = new Set<(s: State) => void>();
 
 function load() {
-  if (loading || Date.now() - lastLoad < 4.5 * 60000) return loading;
+  if (loading || Date.now() - lastLoad < 45000) return loading;
   loading = fetch("/api/timetable", { headers: { Accept: "application/json" } })
     .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
     .then((j: Timetable & { source?: string }) => {
@@ -46,8 +47,11 @@ export function useTimetable() {
       setNow(Date.now());
       load();
     }, 30000);
+    const back = () => document.visibilityState === "visible" && load();
+    document.addEventListener("visibilitychange", back);
     return () => {
       listeners.delete(setState);
+      document.removeEventListener("visibilitychange", back);
       window.clearInterval(id);
     };
   }, []);

@@ -85,6 +85,8 @@ The class booking system uses a second script file, `google/classes.gs`, in the 
 
 **Tabs you edit** (changes reach the website and emails within about 2 minutes):
 
+**Instant updates:** `setupClasses` also turns on an edit trigger for the class spreadsheet. Any change in the Classes, Schedule or Cancellations tab is sent to the website straight away (Google Sheets saves as you type, there is no Save button), and shows for visitors within about 30 seconds. If Google asks for permission to "run when you are not present" or "connect to an external service", allow it. To send the timetable by hand, run **pushTimetable**. The 5-minute reminders and the 9 pm nightly email and leaderboard run as before.
+
 | Tab | What to do |
 | --- | --- |
 | Classes | One row per class. **Status**: Active or Paused. Paused hides the class on the site, stops new bookings and emails anyone already booked. Its old rows stay, greyed out. **Meet link**: change it any time; links already emailed follow the change. **Teacher**, **Summary** and **Image link** show on the website (next class card, schedule, class tiles) within about 2 minutes. Image link: any https image, or a Google Drive file shared as "Anyone with the link". Leave blank to use the class photo. |

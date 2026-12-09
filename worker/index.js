@@ -1,4 +1,4 @@
-import { book, join, mirror, nightly, publicTimetable, tick, unsubscribe } from "./classes.js";
+import { book, join, mirror, nightly, publicTimetable, refreshTimetable, tick, unsubscribe } from "./classes.js";
 import { leaderboardApi, rebuildBoard } from "./leaderboard.js";
 
 /*
@@ -348,6 +348,7 @@ export default {
       return handleForm(request, env, ctx);
     }
     // The class timetable from the sheet, without Meet links.
+    if (url.pathname === "/api/timetable/refresh" && request.method === "POST") return refreshTimetable(request, env, ctx);
     if (url.pathname === "/api/timetable" && request.method === "GET") return publicTimetable(env, ctx);
     // The challenge leaderboard, rebuilt every night at 9 pm.
     if (url.pathname === "/api/leaderboard" && request.method === "GET") return leaderboardApi(env);

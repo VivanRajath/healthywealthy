@@ -95,7 +95,7 @@ export const mirror = (env, ctx, type, data) => {
 
 const TT_KEY = "https://timetable.internal/v1";
 const TT_STALE = "https://timetable.internal/stale";
-const TT_FOR = 120;
+const TT_FOR = 20;
 
 /* A class photo link from the sheet: https only. A Google Drive share link is turned into a direct image link. */
 function imageUrl(v) {
@@ -125,33 +125,87 @@ function normalise(raw) {
   return { classes, slots, cancellations, source: "sheet" };
 }
 
-/** The full timetable including Meet links (server side only). */
+/*
+  Where the timetable lives, fastest first: this data centre's cache (20 seconds), then the copy
+  in D1 (one copy for every data centre), then the sheet itself. The D1 copy is replaced by the
+  5-minute cron and straight away whenever someone edits the sheet (refreshTimetable below).
+*/
+async function storeTimetable(env, ctx, t) {
+  const body = JSON.stringify(t);
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  const jobs = [];
+  if (cache) {
+    jobs.push(cache.put(TT_KEY, new Response(body, { headers: { "Cache-Control": `max-age=${TT_FOR}` } })));
+    jobs.push(cache.put(TT_STALE, new Response(body, { headers: { "Cache-Control": "max-age=604800" } })));
+  }
+  if (env.DB) jobs.push(env.DB.prepare("INSERT INTO meta (key, value) VALUES ('timetable', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(body).run());
+  const all = Promise.all(jobs).catch((e) => console.log("timetable store failed", String(e)));
+  if (ctx && ctx.waitUntil) ctx.waitUntil(all);
+  else await all;
+}
+
+async function savedTimetable(env) {
+  if (!env.DB) return null;
+  try {
+    const r = await env.DB.prepare("SELECT value FROM meta WHERE key = 'timetable'").first();
+    return r && r.value ? JSON.parse(r.value) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+/** The full timetable including Meet links (server side only). fresh = read the sheet now. */
 export async function timetable(env, ctx, fresh = false) {
   const cache = typeof caches !== "undefined" ? caches.default : null;
-  if (cache && !fresh) {
-    const hit = await cache.match(TT_KEY);
+  if (!fresh) {
+    const hit = cache && (await cache.match(TT_KEY));
     if (hit) return hit.json();
+    const saved = await savedTimetable(env);
+    if (saved && saved.classes && saved.classes.length) {
+      if (cache) {
+        const put = cache.put(TT_KEY, new Response(JSON.stringify(saved), { headers: { "Cache-Control": `max-age=${TT_FOR}` } }));
+        if (ctx && ctx.waitUntil) ctx.waitUntil(put);
+      }
+      return saved;
+    }
   }
   try {
     const out = await callSheet(env, "timetable", {});
     const t = normalise(out);
     if (!t.classes.length) throw new Error("empty timetable");
-    if (cache) {
-      const body = JSON.stringify(t);
-      const put = Promise.all([
-        cache.put(TT_KEY, new Response(body, { headers: { "Cache-Control": `max-age=${TT_FOR}` } })),
-        cache.put(TT_STALE, new Response(body, { headers: { "Cache-Control": "max-age=604800" } })),
-      ]);
-      if (ctx && ctx.waitUntil) ctx.waitUntil(put);
-      else await put;
-    }
+    await storeTimetable(env, ctx, t);
     return t;
   } catch (e) {
     console.log("timetable from sheet failed", String(e));
+    const saved = await savedTimetable(env);
+    if (saved && saved.classes && saved.classes.length) return saved;
     const old = cache && (await cache.match(TT_STALE));
     if (old) return old.json();
     return { ...DEFAULT_TIMETABLE, classes: DEFAULT_TIMETABLE.classes.map((c) => ({ ...c, meet: "" })), source: "default" };
   }
+}
+
+/* Equal-time string compare, so the secret cannot be guessed a character at a time. */
+function sameSecret(a, b) {
+  a = String(a || "");
+  b = String(b || "");
+  if (!a || !b || a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
+/**
+  POST /api/timetable/refresh: the sheet sends its timetable here the moment someone edits the
+  Classes, Schedule or Cancellations tab, so the website shows the change within seconds.
+*/
+export async function refreshTimetable(request, env, ctx) {
+  const body = await request.json().catch(() => null);
+  if (!body || !sameSecret(body.secret, env.FORM_SECRET)) return json({ ok: false, error: "not allowed" }, 403);
+  const t = normalise(body.timetable || {});
+  if (!t.classes.length) return json({ ok: false, error: "empty timetable" }, 400);
+  await storeTimetable(env, null, t);
+  return json({ ok: true, classes: t.classes.length, slots: t.slots.length });
 }
 
 /** What the website may see: no Meet links. */
@@ -166,7 +220,7 @@ export async function publicTimetable(env, ctx) {
       now: Date.now(),
     },
     200,
-    { "Cache-Control": "public, max-age=60" }
+    { "Cache-Control": "public, max-age=10" }
   );
 }
 
