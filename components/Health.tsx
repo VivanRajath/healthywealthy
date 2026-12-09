@@ -1,20 +1,18 @@
 "use client";
 
-import { content } from "@/lib/content";
 import { NextUp } from "./NextUp";
 import { ClassGrid } from "./ClassGrid";
 import { Orb } from "./SButton";
 
 export function Health() {
-  const c = content.health;
   return (
     <section className="section" id="health">
       <div className="wrap">
         <p className="eyebrow eyebrow--sun">Health</p>
-        <h2 className="h2">
-          {c.pillarsHeading}
+        <h2 className="h2" id="schedule">
+          Classes schedule.
           <br />
-          <span className="muted">{c.pillarsSub}</span>
+          <span className="muted">Live on Google Meet, book a time.</span>
         </h2>
         <NextUp />
 
