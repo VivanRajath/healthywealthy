@@ -84,6 +84,53 @@ export function buildBoard(rows, places, now) {
   return { updatedAt: now, today, month, monthBoard, allBoard };
 }
 
+/* ---------------- Hand edits from the sheet ---------------- */
+
+const num = (v, max = 100000) => {
+  const n = parseInt(String(v == null ? "" : v).replace(/[^\d]/g, ""), 10);
+  return Number.isFinite(n) ? Math.min(n, max) : 0;
+};
+const ticked = (v) => v === true || /^(true|yes|y|x|1)$/i.test(String(v == null ? "" : v).trim());
+const keyOf = (p) => (p.email ? p.email.toLowerCase() : "name:" + p.fullName.toLowerCase());
+const byMonth = (a, b) => b.monthDays - a.monthDays || b.streak - a.streak || b.best - a.best || a.name.localeCompare(b.name);
+const byAll = (a, b) => b.totalDays - a.totalDays || b.best - a.best || a.name.localeCompare(b.name);
+
+/** One leaderboard tab row: Rank, Name, Email, Phone, City, Days this month, Days all time,
+    Current streak, Best streak, Consistency, Classes joined, Favourite class, Manual. */
+function fromSheet(r) {
+  if (!Array.isArray(r)) return null;
+  const fullName = String(r[1] == null ? "" : r[1]).replace(/^'/, "").trim().slice(0, 80);
+  if (!fullName) return null;
+  return {
+    fullName,
+    name: shortName(fullName),
+    email: String(r[2] || "").replace(/^'/, "").trim().toLowerCase().slice(0, 120),
+    phone: String(r[3] || "").replace(/^'/, "").slice(0, 30),
+    city: String(r[4] || "").replace(/^'/, "").trim().slice(0, 60),
+    monthDays: num(r[5], 31),
+    totalDays: num(r[6]),
+    streak: num(r[7]),
+    best: num(r[8]),
+    consistency: num(r[9], 100),
+    classes: num(r[10]),
+    favourite: String(r[11] || "").slice(0, 60),
+    manual: ticked(r[12]),
+  };
+}
+
+/** Automatic rows, with any hand-kept rows put in place of the same person. */
+function merge(auto, manual, sort) {
+  const keys = new Set(manual.map(keyOf));
+  return [...auto.filter((p) => !keys.has(keyOf(p))), ...manual.map((p) => ({ ...p, manual: true }))].sort(sort);
+}
+
+async function readManual(env, month) {
+  const r = await env.DB.prepare("SELECT value FROM meta WHERE key = 'leaderboard_manual'").first();
+  const m = r && r.value ? JSON.parse(r.value) : {};
+  // Hand-kept rows on the month board belong to that month only.
+  return { month: m.monthKey === month && Array.isArray(m.month) ? m.month : [], all: Array.isArray(m.all) ? m.all : [] };
+}
+
 const publicRow = (p) => ({ name: p.name, city: p.city, streak: p.streak, best: p.best, monthDays: p.monthDays, totalDays: p.totalDays, consistency: p.consistency });
 
 /** 21:00 IST: rebuild the board, store it, and copy it to the sheet. */
@@ -98,6 +145,9 @@ export async function rebuildBoard(env, ctx, mirror) {
   const places = {};
   for (const r of placeRows.results || []) places[r.email] = r.place;
   const b = buildBoard(att.results || [], places, now);
+  const manual = await readManual(env, b.month);
+  b.monthBoard = merge(b.monthBoard, manual.month, byMonth);
+  b.allBoard = merge(b.allBoard, manual.all, byAll);
 
   const snapshot = {
     updatedAt: b.updatedAt,
@@ -107,7 +157,7 @@ export async function rebuildBoard(env, ctx, mirror) {
   };
   await env.DB.prepare("INSERT INTO meta (key, value) VALUES ('leaderboard', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(snapshot)).run();
 
-  const sheetRow = (p, i) => [i + 1, p.fullName, p.email, p.phone, p.city, p.monthDays, p.totalDays, p.streak, p.best, p.consistency + "%", p.classes, p.favourite];
+  const sheetRow = (p, i) => [i + 1, p.fullName, p.email, p.phone, p.city, p.monthDays, p.totalDays, p.streak, p.best, p.consistency + "%", p.classes, p.favourite, !!p.manual];
   await mirror(env, ctx, "leaderboard", {
     updated: new Date(now + 330 * 60000).toISOString().slice(0, 16).replace("T", " "),
     month: b.monthBoard.map(sheetRow),
@@ -115,6 +165,36 @@ export async function rebuildBoard(env, ctx, mirror) {
   });
   return snapshot;
 }
+
+/**
+  POST /api/leaderboard/refresh: someone edited a leaderboard tab in the sheet. The site shows the
+  tabs as typed straight away. Rows ticked "Manual" are remembered and kept at 9 pm; the rest
+  are recalculated from attendance then.
+*/
+export async function refreshBoard(request, env, sameSecret) {
+  const body = await request.json().catch(() => null);
+  if (!body || !sameSecret(body.secret, env.FORM_SECRET)) return json({ ok: false, error: "not allowed" }, 403);
+  if (!env.DB) return json({ ok: false, error: "no database" }, 500);
+  const now = Date.now();
+  const month = istDay(now).date.slice(0, 7);
+  const rows = (list) => (Array.isArray(list) ? list.slice(0, 500).map(fromSheet).filter(Boolean) : []);
+  const monthRows = rows(body.month).sort(byMonth);
+  const allRows = rows(body.all).sort(byAll);
+  const keep = { month: monthRows.filter((p) => p.manual), all: allRows.filter((p) => p.manual) };
+  const snapshot = {
+    updatedAt: now,
+    month,
+    monthBoard: monthRows.slice(0, TOP).map(publicRow),
+    allBoard: allRows.slice(0, TOP).map(publicRow),
+  };
+  const put = "INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value";
+  await env.DB.prepare(put).bind("leaderboard_manual", JSON.stringify({ monthKey: month, month: keep.month, all: keep.all })).run();
+  await env.DB.prepare(put).bind("leaderboard", JSON.stringify(snapshot)).run();
+  return json({ ok: true, month: monthRows.length, all: allRows.length, kept: keep.month.length + keep.all.length });
+}
+
+const json = (body, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
 
 /** GET /api/leaderboard: last night's board (empty until the first 9 pm with attendance). */
 export async function leaderboardApi(env) {
@@ -124,6 +204,6 @@ export async function leaderboardApi(env) {
     if (r && r.value) snap = JSON.parse(r.value);
   }
   return new Response(JSON.stringify(snap), {
-    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff" },
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=20", "X-Content-Type-Options": "nosniff" },
   });
 }

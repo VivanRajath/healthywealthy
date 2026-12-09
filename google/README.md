@@ -85,7 +85,7 @@ The class booking system uses a second script file, `google/classes.gs`, in the 
 
 **Tabs you edit** (changes reach the website and emails within about 2 minutes):
 
-**Instant updates:** `setupClasses` also turns on an edit trigger for the class spreadsheet. Any change in the Classes, Schedule or Cancellations tab is sent to the website straight away (Google Sheets saves as you type, there is no Save button), and shows for visitors within about 30 seconds. If Google asks for permission to "run when you are not present" or "connect to an external service", allow it. To send the timetable by hand, run **pushTimetable**. The 5-minute reminders and the 9 pm nightly email and leaderboard run as before.
+**Instant updates:** `setupClasses` also turns on an edit trigger for the class spreadsheet. Any change in the Classes, Schedule or Cancellations tab is sent to the website straight away (Google Sheets saves as you type, there is no Save button), and shows for visitors within about 30 seconds. If Google asks for permission to "run when you are not present" or "connect to an external service", allow it. To send the timetable by hand, run **pushTimetable**. **Leaderboard tabs** can be edited by hand too: the website shows both tabs as typed within about 30 seconds (sorted by the board's rules, first name and last initial only). Tick **Manual (keep as typed)** on a row to keep it at 9 pm; unticked rows are worked out again from attendance at 9 pm. A row with the same email (or, with no email, the same name) as a real member replaces that member. To send the leaderboards by hand, run **pushBoard**. The 5-minute reminders and the 9 pm nightly email and leaderboard run as before.
 
 | Tab | What to do |
 | --- | --- |

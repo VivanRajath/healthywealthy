@@ -186,7 +186,7 @@ export async function timetable(env, ctx, fresh = false) {
 }
 
 /* Equal-time string compare, so the secret cannot be guessed a character at a time. */
-function sameSecret(a, b) {
+export function sameSecret(a, b) {
   a = String(a || "");
   b = String(b || "");
   if (!a || !b || a.length !== b.length) return false;

@@ -91,7 +91,8 @@ export function Leaderboard() {
     </ol>
     {updated && (
       <p className="board__updated">
-        Updated {updated.getUTCDate()} {updated.toLocaleString("en-GB", { month: "short", timeZone: "UTC" })}, 9 pm. Next update tonight at 9 pm.
+        Updated {updated.getUTCDate()} {updated.toLocaleString("en-GB", { month: "short", timeZone: "UTC" })},{" "}
+        {updated.getUTCHours() % 12 || 12}:{String(updated.getUTCMinutes()).padStart(2, "0")} {updated.getUTCHours() < 12 ? "am" : "pm"}. Worked out again every night at 9 pm.
       </p>
     )}
     </>

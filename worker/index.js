@@ -1,5 +1,5 @@
-import { book, join, mirror, nightly, publicTimetable, refreshTimetable, tick, unsubscribe } from "./classes.js";
-import { leaderboardApi, rebuildBoard } from "./leaderboard.js";
+import { book, join, mirror, nightly, publicTimetable, refreshTimetable, sameSecret, tick, unsubscribe } from "./classes.js";
+import { leaderboardApi, rebuildBoard, refreshBoard } from "./leaderboard.js";
 
 /*
   Live market data for the site.
@@ -351,6 +351,7 @@ export default {
     if (url.pathname === "/api/timetable/refresh" && request.method === "POST") return refreshTimetable(request, env, ctx);
     if (url.pathname === "/api/timetable" && request.method === "GET") return publicTimetable(env, ctx);
     // The challenge leaderboard, rebuilt every night at 9 pm.
+    if (url.pathname === "/api/leaderboard/refresh" && request.method === "POST") return refreshBoard(request, env, sameSecret);
     if (url.pathname === "/api/leaderboard" && request.method === "GET") return leaderboardApi(env);
     // Everything else in the API only reads.
     if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "method not allowed" }, 0, 405, { Allow: "GET, HEAD" });

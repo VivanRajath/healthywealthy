@@ -31,8 +31,8 @@ var CLASS_TABS = {
   subs: { name: "Nightly schedule", headers: ["ID", "Since (IST)", "Name", "Email", "Phone", "Place", "Status"] },
   csubs: { name: "Class reminders", headers: ["ID", "Since (IST)", "Name", "Email", "Phone", "Place", "Class", "Status"] },
   attendance: { name: "Attendance", headers: ["Date", "Time", "Class", "Teacher", "Name", "Email", "Phone", "Joined at (IST)", "Came from"] },
-  boardMonth: { name: "Leaderboard (month)", headers: ["Rank", "Name", "Email", "Phone", "City", "Days this month", "Days all time", "Current streak", "Best streak", "Consistency (month)", "Classes joined", "Favourite class"] },
-  boardAll: { name: "Leaderboard (all time)", headers: ["Rank", "Name", "Email", "Phone", "City", "Days this month", "Days all time", "Current streak", "Best streak", "Consistency (month)", "Classes joined", "Favourite class"] },
+  boardMonth: { name: "Leaderboard (month)", headers: ["Rank", "Name", "Email", "Phone", "City", "Days this month", "Days all time", "Current streak", "Best streak", "Consistency (month)", "Classes joined", "Favourite class", "Manual (keep as typed)"] },
+  boardAll: { name: "Leaderboard (all time)", headers: ["Rank", "Name", "Email", "Phone", "City", "Days this month", "Days all time", "Current streak", "Best streak", "Consistency (month)", "Classes joined", "Favourite class", "Manual (keep as typed)"] },
   log: { name: "Email log", headers: ["Time (IST)", "To", "Type", "Booking or subscriber ID", "Result", "Detail"] },
 };
 
@@ -190,6 +190,7 @@ function writeBoard_(conf, rows, updated) {
   var width = conf.headers.length;
   if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, width).clearContent();
   if (rows.length) sh.getRange(2, 1, rows.length, width).setValues(rows.map(function (r) { return r.map(safe); }));
+  sh.getRange(1, width + 1, 1, 3).clearContent();
   sh.getRange(1, width + 2).setValue("Updated " + (updated || "") + " IST").setFontStyle("italic").setFontColor("#6b7280");
 }
 
@@ -200,8 +201,16 @@ function setupClasses() {
   var classes = classSheet_(CLASS_TABS.classes);
   // Older sheets were made with fewer columns: add any new headings (Summary, Image link) without moving data.
   installEditTrigger_();
-  var heads = CLASS_TABS.classes.headers;
-  classes.getRange(1, 1, 1, heads.length).setValues([heads]).setFontWeight("bold").setBackground("#021b45").setFontColor("#ffffff");
+  // Older sheets were made with fewer columns: write the current headings (data rows are not moved).
+  ["classes", "boardMonth", "boardAll"].forEach(function (k) {
+    var heads = CLASS_TABS[k].headers;
+    classSheet_(CLASS_TABS[k]).getRange(1, 1, 1, heads.length).setValues([heads]).setFontWeight("bold").setBackground("#021b45").setFontColor("#ffffff");
+  });
+  // Leaderboard tabs: a tick box per row. Ticked rows are kept as typed at 9 pm.
+  ["boardMonth", "boardAll"].forEach(function (k) {
+    var sh = classSheet_(CLASS_TABS[k]);
+    sh.getRange(2, CLASS_TABS[k].headers.length, 999, 1).setNumberFormat("General").setDataValidation(SpreadsheetApp.newDataValidation().requireCheckbox().build());
+  });
   if (classes.getLastRow() === 1) classes.getRange(2, 1, DEFAULT_CLASSES.length, 7).setValues(DEFAULT_CLASSES);
   var schedule = classSheet_(CLASS_TABS.schedule);
   if (schedule.getLastRow() === 1) schedule.getRange(2, 1, DEFAULT_SCHEDULE.length, 4).setValues(DEFAULT_SCHEDULE);
@@ -277,16 +286,19 @@ function checkTimetable() {
 /* ---------------- Instant updates to the website ---------------- */
 
 var SITE_REFRESH_URL = "https://healthywealthy.club/api/timetable/refresh";
+var SITE_BOARD_URL = "https://healthywealthy.club/api/leaderboard/refresh";
 
 /*
   Runs whenever anyone edits the class spreadsheet (installed by setupClasses). An edit to the
   Classes, Schedule or Cancellations tab sends the whole timetable to the website straight away,
+  and an edit to a leaderboard tab sends both leaderboards (pushBoard),
   so a new summary, teacher, time or Meet link shows within seconds. Edits to other tabs are ignored.
   The 5-minute and 9 pm jobs carry on as before.
 */
 function onClassesEdit(e) {
   var name = e && e.range ? e.range.getSheet().getName() : "";
   var watched = [CLASS_TABS.classes.name, CLASS_TABS.schedule.name, CLASS_TABS.cancel.name];
+  if (name === CLASS_TABS.boardMonth.name || name === CLASS_TABS.boardAll.name) return pushBoard();
   if (name && watched.indexOf(name) < 0) return;
   pushTimetable();
 }
@@ -301,6 +313,23 @@ function pushTimetable() {
     muteHttpExceptions: true,
   });
   Logger.log("Website update: " + res.getResponseCode() + " " + res.getContentText());
+}
+
+/* Sends both leaderboard tabs to the website as typed. Rows ticked "Manual" are kept at 9 pm. */
+function pushBoard() {
+  var read = function (conf) {
+    var sh = classBook().getSheetByName(conf.name);
+    if (!sh || sh.getLastRow() < 2) return [];
+    return sh.getRange(2, 1, sh.getLastRow() - 1, conf.headers.length).getValues();
+  };
+  var secret = PropertiesService.getScriptProperties().getProperty("FORM_SECRET");
+  var res = UrlFetchApp.fetch(SITE_BOARD_URL, {
+    method: "post",
+    contentType: "application/json",
+    payload: JSON.stringify({ secret: secret, month: read(CLASS_TABS.boardMonth), all: read(CLASS_TABS.boardAll) }),
+    muteHttpExceptions: true,
+  });
+  Logger.log("Leaderboard update: " + res.getResponseCode() + " " + res.getContentText());
 }
 
 /* Adds the edit trigger on the class spreadsheet once (setupClasses calls this). */
