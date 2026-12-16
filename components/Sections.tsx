@@ -82,7 +82,6 @@ export function Footer() {
             <a className="link" href="/privacy/">Privacy policy</a>
             <a className="link" href="/terms/">Terms of use</a>
           </span>
-          <span>Registration and regulatory details will be listed here before launch.</span>
           <a className="foot__credit" href="https://lensandlayers.in/" target="_blank" rel="noopener noreferrer">
             Site created by <b>Lens and Layers Digital Solution</b>
           </a>
