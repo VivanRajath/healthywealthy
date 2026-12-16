@@ -1,5 +1,6 @@
 import { Mail, Phone, MapPin, MessageCircle } from "lucide-react";
 import { contact } from "@/lib/contact";
+import { InstagramIcon } from "./InstagramIcon";
 import { Logo } from "./Logo";
 import { FootWord } from "./FootWord";
 import { riskLine } from "@/lib/content";
@@ -37,6 +38,12 @@ export function Footer() {
                 <MessageCircle size={15} aria-hidden />
                 <a className="link" href={contact.whatsapp} target="_blank" rel="noopener noreferrer">
                   WhatsApp us
+                </a>
+              </li>
+              <li>
+                <InstagramIcon size={15} aria-hidden />
+                <a className="link" href={contact.instagram} target="_blank" rel="noopener noreferrer">
+                  @dailyhealthywealthy.club
                 </a>
               </li>
               <li className="foot__addr">

@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUpRight, CircleCheck, Mail, MessageCircle, Phone, Camera } from "lucide-react";
+import { ArrowUpRight, CircleCheck, Mail, MessageCircle, Phone } from "lucide-react";
 import { ease } from "./Motion";
+import { InstagramIcon } from "./InstagramIcon";
 import { Orb } from "./SButton";
 import { clamp, debounce, fitCanvas, onVisible, pointer, prefersReduced, trackPointer } from "@/lib/fx";
 import { contact } from "@/lib/contact";
@@ -13,7 +14,7 @@ const interests = ["Daily yoga sessions", "Copy-trading", "30 day challenge", "B
 
 /* Only the channels the club runs for now; add YouTube or others here when they start. */
 const socials = [
-  { label: "Instagram", icon: Camera, href: contact.instagram },
+  { label: "Instagram", icon: InstagramIcon, href: contact.instagram },
   { label: "WhatsApp", icon: MessageCircle, href: contact.whatsapp },
 ];
 
