@@ -198,7 +198,7 @@ export function JoinPopup() {
               <button type="submit" className="btn btn--orb bm__btn" disabled={busy} aria-busy={busy}>
                 {busy ? "Joining..." : "Join the club"} <Orb />
               </button>
-              <p className="bm__fine">We only use these details to contact you about the club.</p>
+              <p className="bm__fine">We only use these details to contact you about the club. By joining you agree to our <a className="link" href="/terms/" target="_blank" rel="noopener">terms of use</a> and <a className="link" href="/privacy/" target="_blank" rel="noopener">privacy policy</a>.</p>
             </form>
           )}
         </Dialog.Content>

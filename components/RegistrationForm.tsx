@@ -223,7 +223,7 @@ export function RegistrationForm() {
 
           <label className="consent">
             <input type="checkbox" data-f="consent" name="consent" {...err("consent")} />
-            <span>I agree to be contacted by phone, WhatsApp or email about the club, and for my details to be stored for this.</span>
+            <span>I agree to be contacted by phone, WhatsApp or email about the club, and for my details to be stored for this. I have read the <a className="link" href="/privacy/" target="_blank" rel="noopener">privacy policy</a> and <a className="link" href="/terms/" target="_blank" rel="noopener">terms of use</a>.</span>
           </label>
           {errors.consent && (
             <p className="err err--wide" id="r-e-consent">

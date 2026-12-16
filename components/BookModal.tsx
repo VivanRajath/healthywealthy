@@ -234,7 +234,7 @@ export function BookModal({ open, onClose, slug, session }: { open: boolean; onC
                   </>
                 )}
               </button>
-              <p className="bm__fine">By booking you agree to be contacted about classes by email, phone or WhatsApp.</p>
+              <p className="bm__fine">By booking you agree to be contacted about classes by email, phone or WhatsApp, and to our <a className="link" href="/terms/" target="_blank" rel="noopener">terms of use</a> and <a className="link" href="/privacy/" target="_blank" rel="noopener">privacy policy</a>.</p>
             </form>
           )}
         </Dialog.Content>

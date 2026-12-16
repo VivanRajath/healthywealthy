@@ -219,7 +219,7 @@ export function Enquiry() {
               </div>
               <label className="consent">
                 <input type="checkbox" name="consent" {...err("consent")} />
-                <span>I agree to be contacted by phone, WhatsApp or email about my enquiry.</span>
+                <span>I agree to be contacted by phone, WhatsApp or email about my enquiry. See our <a className="link" href="/privacy/" target="_blank" rel="noopener">privacy policy</a>.</span>
               </label>
               {errors.consent && (
                 <p className="err err--wide" id="e-consent">
