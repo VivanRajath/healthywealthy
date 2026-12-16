@@ -88,7 +88,10 @@ function handleClass(type, d) {
       writeBoard_(CLASS_TABS.boardMonth, d.month || [], d.updated);
       writeBoard_(CLASS_TABS.boardAll, d.all || [], d.updated);
     } else if (type === "emaillog") {
-      appendClassRow_(CLASS_TABS.log, [d.at, d.to, d.type, d.ref, d.result, d.detail]);
+      // One email, or the list from one reminder run.
+      [].concat(d).forEach(function (l) {
+        appendClassRow_(CLASS_TABS.log, [l.at, l.to, l.type, l.ref, l.result, l.detail]);
+      });
     }
     return { ok: true };
   } finally {

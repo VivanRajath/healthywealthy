@@ -121,7 +121,9 @@ function fromSheet(r) {
 /** Automatic rows, with any hand-kept rows put in place of the same person. */
 function merge(auto, manual, sort) {
   const keys = new Set(manual.map(keyOf));
-  return [...auto.filter((p) => !keys.has(keyOf(p))), ...manual.map((p) => ({ ...p, manual: true }))].sort(sort);
+  // A hand-kept row without an email stands for whoever has that name.
+  const taken = (p) => keys.has(keyOf(p)) || keys.has("name:" + p.fullName.toLowerCase());
+  return [...auto.filter((p) => !taken(p)), ...manual.map((p) => ({ ...p, manual: true }))].sort(sort);
 }
 
 async function readManual(env, month) {

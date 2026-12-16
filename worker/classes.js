@@ -31,6 +31,8 @@ const SITE = "https://healthywealthy.club";
 const FROM = { name: "1% Daily Healthy Wealthy", email: "contact@healthywealthy.club" };
 const WHATSAPP = "https://wa.me/919513012911";
 const DAILY_EMAIL_CAP = 290; // Brevo's free plan sends about 300 a day; keep a margin.
+const PUBLIC_EMAIL_CAP = 200; // Booking emails stop here, so a flood of bookings can't use up the reminders' share.
+const RUN_EMAILS = 25; // Emails per cron run: a Worker run may only make about 50 outside calls. The rest go 5 minutes later.
 const PER_EMAIL_DAILY_BOOKINGS = 10;
 const DAY = 86400000;
 
@@ -39,7 +41,7 @@ const DAY = 86400000;
 const json = (body, status = 200, extra = {}) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", ...extra },
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'", ...extra },
   });
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -62,6 +64,23 @@ const mobile = (v) => {
   return /^[6-9]\d{9}$/.test(d) ? d : null;
 };
 const emailOk = (v) => /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(v);
+
+/* Names and places go into our emails, so a web address there would let someone send their link from our address. */
+export const hasLink = (v) => /[<>@\\]|:\/\/|www\.|\.(com|net|org|in|co|io|me|app|dev|xyz|club|info|online|site|shop|top|link|live|ru|cc|ly|gl)\b/i.test(String(v || ""));
+
+/** Adds one to a daily counter and says whether it is still within the limit. Lets people through if the database fails. */
+export async function withinDaily(env, key, max) {
+  if (!env.DB) return true;
+  try {
+    const r = await env.DB.prepare(
+      "INSERT INTO meta (key, value) VALUES (?, '1') ON CONFLICT (key) DO UPDATE SET value = CAST(value AS INTEGER) + 1 RETURNING value"
+    ).bind(`lim:${istDay(Date.now()).date}:${key}`).first();
+    return !r || Number(r.value) <= max;
+  } catch (e) {
+    console.log("daily limit check failed", String(e));
+    return true;
+  }
+}
 
 /** "11:00 am" for a moment in time, in India. */
 const istClock = (ms) => clock(new Date(ms + 330 * 60000).toISOString().slice(11, 16));
@@ -232,13 +251,49 @@ async function sentToday(env) {
   return (r && r.n) || 0;
 }
 
-/** Sends (or, without BREVO_KEY, only logs) one email. Returns "sent", "test" or "failed". */
-async function sendEmail(env, ctx, { to, name, subject, html, text, type, ref, unsub }) {
+/*
+  One cron run. Sends at most RUN_EMAILS emails, and saves the log and the "already sent" marks
+  together at the end, so a long list stays within what one Worker run may do.
+*/
+async function startRun(env) {
+  return { sentToday: await sentToday(env), left: RUN_EMAILS, full: false, logs: [], marks: [], reminded: [], cancelled: [] };
+}
+const runOver = (run) => run.full || run.left <= 0;
+
+async function endRun(env, ctx, run) {
+  const save = async (sql, list) => {
+    if (!list.length) return;
+    const go = () => env.DB.prepare(sql).bind(JSON.stringify(list)).run();
+    // These marks stop an email going out twice, so try again before giving up.
+    await go().catch(go).catch((e) => console.log("saving the run failed", String(e)));
+  };
+  await save("INSERT OR IGNORE INTO class_sub_sent (token, session) SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?)", run.marks);
+  await save("UPDATE bookings SET status = 'Reminded' WHERE status = 'Booked' AND token IN (SELECT value FROM json_each(?))", run.reminded);
+  await save("UPDATE bookings SET status = 'Cancelled' WHERE token IN (SELECT value FROM json_each(?))", run.cancelled);
+  await save(
+    "INSERT INTO email_log (at, to_email, type, ref, result, detail) SELECT json_extract(value, '$.at'), json_extract(value, '$.to'), json_extract(value, '$.type'), json_extract(value, '$.ref'), json_extract(value, '$.result'), json_extract(value, '$.detail') FROM json_each(?)",
+    run.logs
+  );
+  if (run.logs.length) await mirror(env, ctx, "emaillog", run.logs.map((l) => ({ ...l, result: l.result === "test" ? "test (not sent)" : l.result })));
+}
+
+/**
+  Sends (or, without BREVO_KEY, only logs) one email. Returns "sent", "test", "failed" (it will
+  never work, such as a bad address) or "retry" (a passing problem: try again later).
+*/
+async function sendEmail(env, ctx, { to, name, subject, html, text, type, ref, unsub }, run) {
   let result = "test";
   let detail = "";
+  let retry = false;
+  if (run) run.left -= 1;
   if (env.BREVO_KEY) {
-    if ((await sentToday(env)) >= DAILY_EMAIL_CAP) {
+    if ((run ? run.sentToday : await sentToday(env)) >= (run ? DAILY_EMAIL_CAP : PUBLIC_EMAIL_CAP)) {
+      if (run) {
+        run.full = true;
+        return "retry";
+      }
       result = "failed";
+      retry = true;
       detail = "daily email limit reached";
     } else {
       const headers = {};
@@ -256,19 +311,26 @@ async function sendEmail(env, ctx, { to, name, subject, html, text, type, ref, u
         if (r.ok) result = "sent";
         else {
           result = "failed";
+          retry = r.status !== 400;
           detail = `Brevo ${r.status}: ${(await r.text()).slice(0, 160)}`;
         }
       } catch (e) {
         result = "failed";
+        retry = true;
         detail = String(e).slice(0, 160);
       }
     }
   }
   const at = istStamp();
+  if (result === "failed") console.log("email failed", type, detail);
+  if (run) {
+    if (result === "sent") run.sentToday += 1;
+    run.logs.push({ at, to, type, ref: ref || "", result, detail });
+    return retry ? "retry" : result;
+  }
   await env.DB.prepare("INSERT INTO email_log (at, to_email, type, ref, result, detail) VALUES (?, ?, ?, ?, ?, ?)").bind(at, to, type, ref || "", result, detail).run();
   mirror(env, ctx, "emaillog", { at, to, type, ref: ref || "", result: result === "test" ? "test (not sent)" : result, detail });
-  if (result === "failed") console.log("email failed", type, detail);
-  return result;
+  return retry ? "retry" : result;
 }
 
 function layout({ heading, intro, rows = [], button, note, unsub }) {
@@ -296,7 +358,16 @@ Classes run in India time (IST).${unsub ? ` <a href="${unsub}" style="color:#6b7
 </td></tr></table></td></tr></table></body></html>`;
 }
 
-const plain = (s) => s.replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
+const plain = (s) => s.replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+/** "starts in 30 minutes", or the true number when a reminder goes out late. */
+const startsText = (s, now) => {
+  const m = Math.round((s.start - now) / 60000);
+  return m <= 0 ? "is live now" : `starts in ${m >= 25 ? 30 : m} minute${m === 1 ? "" : "s"}`;
+};
+const startsSubject = (cls, s, now) => {
+  const t = startsText(s, now);
+  return now >= s.start ? `${cls.name} ${t}` : `${t[0].toUpperCase()}${t.slice(1)}: ${cls.name} at ${clock(s.time)}`;
+};
 const when = (s, now) => `${relDay(s.date, now)}, ${clock(s.time)}`;
 const joinUrl = (tok) => `${SITE}/join/${tok}`;
 const unsubUrl = (tok) => `${SITE}/unsubscribe/${tok}`;
@@ -336,8 +407,8 @@ function bookingEmail(kind, b, s, cls, now, extra = {}) {
   }
   if (kind === "reminder") {
     return {
-      subject: `Starts in 30 minutes: ${cls.name} at ${clock(s.time)}`,
-      heading: `${esc(cls.name)} starts in 30 minutes.`,
+      subject: startsSubject(cls, s, now),
+      heading: `${esc(cls.name)} ${startsText(s, now)}.`,
       intro: `See you at <b>${clock(s.time)}</b>, ${esc(first)}. Keep some water nearby and join a few minutes early.`,
       rows,
       button: { label: `Join ${cls.name}`, href: joinUrl(b.token) },
@@ -360,10 +431,10 @@ function bookingEmail(kind, b, s, cls, now, extra = {}) {
   };
 }
 
-async function mailBooking(env, ctx, kind, b, s, cls, now, extra) {
+async function mailBooking(env, ctx, kind, b, s, cls, now, extra, run) {
   const m = bookingEmail(kind, b, s, cls, now, extra);
   const html = layout(m);
-  return sendEmail(env, ctx, { to: b.email, name: b.name, subject: m.subject, html, text: plain(`${m.heading}\n\n${m.intro}\n\n${m.button ? m.button.label + ": " + m.button.href : ""}`), type: kind, ref: b.token, unsub: m.unsub });
+  return sendEmail(env, ctx, { to: b.email, name: b.name, subject: m.subject, html, text: plain(`${m.heading}\n\n${m.intro}\n\n${m.button ? m.button.label + ": " + m.button.href : ""}`), type: kind, ref: b.token, unsub: m.unsub }, run);
 }
 
 /* ---------------- Booking (POST /api/form, type "booking") ---------------- */
@@ -371,13 +442,13 @@ async function mailBooking(env, ctx, kind, b, s, cls, now, extra) {
 function checkBooking(d) {
   const bad = (field, error) => ({ error, field });
   const name = clean(d.name);
-  if (name.replace(/^'/, "").length < 2) return bad("name", "Enter your name.");
+  if (name.replace(/^'/, "").length < 2 || hasLink(name)) return bad("name", "Enter your name.");
   const phone = mobile(d.phone);
   if (!phone) return bad("phone", "Enter a 10 digit mobile number.");
   const email = clean(d.email, 120).toLowerCase();
   if (!emailOk(email)) return bad("email", "Enter a valid email, for example you@example.com.");
   const place = clean(d.place);
-  if (place.replace(/^'/, "").length < 2) return bad("place", "Enter your city or area.");
+  if (place.replace(/^'/, "").length < 2 || hasLink(place)) return bad("place", "Enter your city or area.");
   const slug = slugify(d.slug);
   const session = String(d.session || "");
   if (!slug || !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(session)) return bad("session", "Choose a class time.");
@@ -398,7 +469,8 @@ export async function book(d, env, ctx) {
   if (!s || s.end <= now || s.start - now > 8 * DAY) return json({ error: "That class time is no longer available. Pick another.", field: "session" }, 422);
 
   const today = istDay(now).date;
-  const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM bookings WHERE email = ? AND created_at >= ?").bind(b.email, today).first();
+  // Counts emails, not bookings: booking the same class again re-sends the email without a new booking.
+  const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM email_log WHERE at >= ? AND to_email = ? AND type IN ('link', 'confirm')").bind(today, b.email).first();
   if (count && count.n >= PER_EMAIL_DAILY_BOOKINGS) return json({ error: "That's a lot of bookings for one day. Message us on WhatsApp if you need more.", field: "email" }, 429);
 
   const soon = s.start - now <= REMIND_BEFORE;
@@ -450,7 +522,7 @@ export async function book(d, env, ctx) {
   if (b.daily) await subscribe(env, ctx, b);
   if (b.every) await subscribeClass(env, ctx, b, cls);
 
-  return json({ ok: true, mode: kind, again, emailed: mailed !== "failed", start: s.start, remindAt: s.start - REMIND_BEFORE, className: cls.name });
+  return json({ ok: true, mode: kind, again, emailed: mailed === "sent" || mailed === "test", start: s.start, remindAt: s.start - REMIND_BEFORE, className: cls.name });
 }
 
 async function subscribe(env, ctx, b) {
@@ -502,7 +574,7 @@ function page(title, body, status = 200) {
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)} | 1% Daily Healthy Wealthy</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0b0c;color:#f2efe9;font:16px/1.6 system-ui,Segoe UI,sans-serif;padding:24px}main{max-width:460px;text-align:center}img{width:72px;height:72px;border-radius:50%;background:#fff}h1{font:400 32px/1.15 Georgia,serif;margin:20px 0 10px}p{color:#bdb9b2;margin:0 0 18px}a.btn,button{display:inline-block;padding:13px 22px;border-radius:999px;background:#ff8a3d;color:#1a0f07;font-weight:600;text-decoration:none;border:0;font-size:16px;cursor:pointer}a{color:#ffb27a}</style></head>
 <body><main><img src="/brand/logo-mark.png" alt="1% Daily Healthy Wealthy">${body}</main></body></html>`,
-    { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer" } }
+    { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff", "Strict-Transport-Security": "max-age=31536000; includeSubDomains", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'", "Referrer-Policy": "no-referrer" } }
   );
 }
 
@@ -511,7 +583,7 @@ function page(title, body, status = 200) {
   /join/d/<nightly subscriber token>/<slug>/<YYYY-MM-DD>/<HHMM>
   /join/c/<class subscriber token>/<slug>/<YYYY-MM-DD>/<HHMM>
 */
-export async function join(url, env, ctx) {
+export async function join(url, env, ctx, record = true) {
   if (!env.DB) return page("Not available", `<h1>Not available</h1><p>Please try again shortly.</p>`, 503);
   const parts = url.pathname.split("/").filter(Boolean); // ["join", ...]
   const now = Date.now();
@@ -550,11 +622,11 @@ export async function join(url, env, ctx) {
   if (!/^https:\/\/meet\.google\.com\//.test(cls.meet || "")) {
     return page("Link not ready", `<h1>The link isn't ready yet</h1><p>Please message us and we'll send it straight away.</p><a class="btn" href="${WHATSAPP}">WhatsApp us</a>`, 503);
   }
-  if (booking && !booking.joined_at) {
+  if (record && booking && !booking.joined_at) {
     await env.DB.prepare("UPDATE bookings SET joined_at = ?, status = 'Joined' WHERE token = ?").bind(istStamp(now), booking.token).run();
     mirror(env, ctx, "status", [{ id: booking.token, status: "Joined" }]);
   }
-  await attend(env, ctx, person, cls, s, via);
+  if (record) await attend(env, ctx, person, cls, s, via);
   return new Response(null, { status: 302, headers: { Location: cls.meet, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
 }
 
@@ -591,19 +663,33 @@ export async function tick(env, ctx) {
   const now = Date.now();
   const t = await timetable(env, ctx, true);
   const changes = [];
+  const run = await startRun(env);
+  try {
+    await sendDue(env, ctx, t, now, run, changes);
+    // Anyone the 9 pm run did not reach. From 9:05, so it never runs alongside it.
+    if (!runOver(run) && istStamp(now).slice(11, 16) >= "21:05") await sendNightly(env, ctx, t, now, run);
+  } finally {
+    await endRun(env, ctx, run);
+  }
+  if (changes.length) await mirror(env, ctx, "status", changes);
+}
 
+async function sendDue(env, ctx, t, now, run, changes) {
   const due = await env.DB.prepare("SELECT * FROM bookings WHERE status = 'Booked' AND start_ms - ? <= ? AND end_ms > ? ORDER BY start_ms LIMIT 200").bind(now, REMIND_BEFORE, now).all();
   for (const b of due.results || []) {
+    if (runOver(run)) return;
     const s = findSession(t, b.slug, b.session);
     if (!s) continue; // handled below as a cancellation
-    await mailBooking(env, ctx, "reminder", b, s, classOf(t, b.slug), now);
-    await env.DB.prepare("UPDATE bookings SET status = 'Reminded' WHERE token = ?").bind(b.token).run();
-    changes.push({ id: b.token, status: "Reminded" });
+    const r = await mailBooking(env, ctx, "reminder", b, s, classOf(t, b.slug), now, undefined, run);
+    if (r === "retry") continue; // still "Booked", so the next run tries again
+    run.reminded.push(b.token);
+    changes.push({ id: b.token, status: r === "failed" ? "Reminder failed" : "Reminded" });
   }
 
   // "Before every <class>": the link for each session starting in the next 30 minutes.
   const soon = upcoming(t, now, { days: 1 }).filter((s) => s.start > now && s.start - now <= REMIND_BEFORE);
   for (const s of soon) {
+    if (runOver(run)) return;
     const cls = classOf(t, s.slug);
     const subs = await env.DB.prepare(
       "SELECT c.* FROM class_subs c WHERE c.slug = ? AND c.status = 'Active' " +
@@ -613,11 +699,11 @@ export async function tick(env, ctx) {
       .bind(s.slug, s.key, s.key)
       .all();
     for (const c of subs.results || []) {
-      await env.DB.prepare("INSERT OR IGNORE INTO class_sub_sent (token, session) VALUES (?, ?)").bind(c.token, s.key).run();
+      if (runOver(run)) return;
       const first = String(c.name || "").split(" ")[0] || "there";
       const unsub = unsubUrl(c.token);
       const m = {
-        heading: `${esc(cls.name)} starts in 30 minutes.`,
+        heading: `${esc(cls.name)} ${startsText(s, now)}.`,
         intro: `See you at <b>${clock(s.time)}</b>, ${esc(first)}. Tap below to join on Google Meet.`,
         rows: [
           ["Class", cls.name],
@@ -629,50 +715,67 @@ export async function tick(env, ctx) {
         note: `You get this before every ${esc(cls.name)} class. The link opens 15 minutes before and works until the class ends.`,
         unsub,
       };
-      await sendEmail(env, ctx, {
+      const r = await sendEmail(env, ctx, {
         to: c.email,
         name: c.name,
-        subject: `Starts in 30 minutes: ${cls.name} at ${clock(s.time)}`,
+        subject: startsSubject(cls, s, now),
         html: layout(m),
         text: plain(`${m.heading}\n\n${m.intro}\n\n${m.button.label}: ${m.button.href}`),
         type: "every-class",
         ref: c.token,
         unsub,
-      });
+      }, run);
+      if (r !== "retry") run.marks.push([c.token, s.key]);
     }
   }
 
-  // Only trust the sheet for cancellations; never cancel bookings because the sheet could not be read.
-  if (t.source === "sheet") {
-    const ahead = await env.DB.prepare("SELECT * FROM bookings WHERE status IN ('Booked', 'Reminded', 'Link sent') AND end_ms > ? LIMIT 1000").bind(now).all();
+  // Only trust the sheet for cancellations; never cancel bookings because the sheet could not be
+  // read, or because the Schedule tab is empty for a moment while someone is editing it.
+  if (t.source === "sheet" && t.slots.length) {
+    const ahead = await env.DB.prepare("SELECT * FROM bookings WHERE status IN ('Booked', 'Reminded', 'Link sent') AND end_ms > ? ORDER BY start_ms LIMIT 1000").bind(now).all();
     for (const b of ahead.results || []) {
       if (findSession(t, b.slug, b.session)) continue;
+      if (runOver(run)) return;
       const cls = classOf(t, b.slug);
       const date = b.session.slice(0, 10);
       const cancel = t.cancellations.find((c) => c.date === date && (c.slug === b.slug || c.slug === "all"));
       const next = upcoming(t, now, { slug: b.slug })[0];
-      await mailBooking(env, ctx, "cancelled", b, null, cls, now, { next, paused: cls && cls.status === "Paused", reason: cancel && cancel.reason });
-      await env.DB.prepare("UPDATE bookings SET status = 'Cancelled' WHERE token = ?").bind(b.token).run();
+      const r = await mailBooking(env, ctx, "cancelled", b, null, cls, now, { next, paused: cls && cls.status === "Paused", reason: cancel && cancel.reason }, run);
+      if (r === "retry") continue;
+      run.cancelled.push(b.token);
       changes.push({ id: b.token, status: cls && cls.status === "Paused" ? "Cancelled (class paused)" : "Cancelled (time changed or cancelled)" });
     }
   }
-  if (changes.length) await mirror(env, ctx, "status", changes);
 }
 
-/** 21:00 IST: tomorrow's classes to everyone on the nightly schedule. */
+/** 21:00 IST: tomorrow's classes to everyone on the nightly schedule. A long list carries on in tick. */
 export async function nightly(env, ctx) {
   if (!env.DB) return;
   const now = Date.now();
-  const tomorrow = istDay(now + DAY).date;
-  const done = await env.DB.prepare("SELECT value FROM meta WHERE key = ?").bind("nightly:" + tomorrow).first();
-  if (done) return;
-  await env.DB.prepare("INSERT INTO meta (key, value) VALUES (?, ?)").bind("nightly:" + tomorrow, istStamp(now)).run();
-
+  // Yesterday's form counters are not needed any more.
+  await env.DB.prepare("DELETE FROM meta WHERE key >= 'lim:' AND key < ?").bind("lim:" + istDay(now).date).run().catch(() => {});
   const t = await timetable(env, ctx, true);
+  const run = await startRun(env);
+  try {
+    await sendNightly(env, ctx, t, now, run);
+  } finally {
+    await endRun(env, ctx, run);
+  }
+}
+
+async function sendNightly(env, ctx, t, now, run) {
+  const tomorrow = istDay(now + DAY).date;
+  const mark = "nightly:" + tomorrow;
+  // Set once everyone has been sent tomorrow's schedule.
+  if (await env.DB.prepare("SELECT value FROM meta WHERE key = ?").bind(mark).first()) return;
   const sessions = upcoming(t, now, { days: 2 }).filter((s) => s.date === tomorrow);
   if (!sessions.length) return;
-  const subs = await env.DB.prepare("SELECT * FROM subscribers WHERE status = 'Active'").all();
+  const subs = await env.DB.prepare(
+    "SELECT * FROM subscribers s WHERE s.status = 'Active' AND NOT EXISTS (SELECT 1 FROM class_sub_sent x WHERE x.token = s.token AND x.session = ?) LIMIT 250"
+  ).bind(mark).all();
+  let waiting = 0;
   for (const sub of subs.results || []) {
+    if (runOver(run)) return;
     const first = String(sub.name || "").split(" ")[0] || "there";
     const rows = sessions.map((s) => {
       const cls = classOf(t, s.slug);
@@ -687,7 +790,7 @@ export async function nightly(env, ctx) {
       note: "Times are India time (IST). Not your thing any more? Use the link below to stop these emails.",
       unsub,
     };
-    await sendEmail(env, ctx, {
+    const r = await sendEmail(env, ctx, {
       to: sub.email,
       name: sub.name,
       subject: `Tomorrow's classes: ${dayLabel(tomorrow)}`,
@@ -696,6 +799,10 @@ export async function nightly(env, ctx) {
       type: "nightly",
       ref: sub.token,
       unsub,
-    });
+    }, run);
+    if (r === "retry") waiting += 1;
+    else run.marks.push([sub.token, mark]);
   }
+  if (!waiting && (subs.results || []).length < 250)
+    await env.DB.prepare("INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)").bind(mark, istStamp(now)).run();
 }

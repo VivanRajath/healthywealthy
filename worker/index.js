@@ -1,4 +1,4 @@
-import { book, join, mirror, nightly, publicTimetable, refreshTimetable, sameSecret, tick, unsubscribe } from "./classes.js";
+import { book, hasLink, join, mirror, nightly, publicTimetable, refreshTimetable, sameSecret, tick, unsubscribe, withinDaily } from "./classes.js";
 import { leaderboardApi, rebuildBoard, refreshBoard } from "./leaderboard.js";
 
 /*
@@ -234,7 +234,7 @@ function checkForm(type, d) {
     const source = SOURCES.includes(d.source) ? d.source : "Registration page";
     const full = source === "Registration page";
     const name = clean(d.name);
-    if (name.length < 2) return bad("name", "Enter your full name.");
+    if (name.length < 2 || hasLink(name)) return bad("name", "Enter your full name.");
     const gender = GENDERS.includes(d.gender) ? d.gender : "";
     if (full && !gender) return bad("gender", "Choose an option.");
     const phone = mobile(d.phone);
@@ -246,15 +246,16 @@ function checkForm(type, d) {
     if (!emailOk(email)) return bad("email", "Enter a valid email address.");
     const dob = String(d.dob || "");
     const today = new Date().toISOString().slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dob) || dob < "1900-01-01" || dob > today) return bad("dob", "Check the date of birth.");
+    const real = /^\d{4}-\d{2}-\d{2}$/.test(dob) && !Number.isNaN(Date.parse(dob)) && new Date(dob).toISOString().slice(0, 10) === dob;
+    if (!real || dob < "1900-01-01" || dob > today) return bad("dob", "Check the date of birth.");
     const place = clean(d.place);
-    if (full && place.length < 2) return bad("place", "Enter your city or area.");
+    if ((full && place.length < 2) || hasLink(place)) return bad("place", "Enter your city or area.");
     if (full && d.consent !== true) return bad("consent", "Tick the box so we can contact you.");
     return { data: { source, name, gender, phone, whatsapp, email, dob, place } };
   }
   if (type === "enquiry") {
     const name = clean(d.name);
-    if (name.length < 2) return bad("name", "Enter your name so we know who to reply to.");
+    if (name.length < 2 || hasLink(name)) return bad("name", "Enter your name so we know who to reply to.");
     const phone = mobile(d.phone);
     if (!phone) return bad("phone", "Enter a 10 digit mobile number.");
     const email = clean(d.email, 120).toLowerCase();
@@ -267,11 +268,27 @@ function checkForm(type, d) {
   return bad("", "Unknown form.");
 }
 
+/*
+  Daily limits on top of the per-minute one. Every form sends an email, so without these someone
+  could fill the sheet, or have us email a stranger over and over. The visitor limit is generous
+  because many phones on one mobile network share an address. Addresses are stored scrambled.
+*/
+const PER_VISITOR_DAILY = 100;
+const PER_EMAIL_DAILY = 5;
+
+async function visitorKey(request, env) {
+  let ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  if (ip.includes(":")) ip = ip.split(":").slice(0, 4).join(":"); // one home or phone has a whole IPv6 block
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode((env.FORM_SECRET || "") + ip));
+  return "ip:" + [...new Uint8Array(h)].slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+const tooMany = () => json({ error: "Too many tries today. Please message us on WhatsApp instead." }, 0, 429);
+
 async function handleForm(request, env, ctx) {
   const url = new URL(request.url);
   // Only this site's own pages may post (stops other sites using the form).
   const origin = request.headers.get("Origin") || "";
-  const okOrigin = origin === url.origin || /^https:\/\/(www\.)?healthywealthy\.club$/.test(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+  const okOrigin = origin === url.origin || /^https:\/\/(www\.)?healthywealthy\.club$/.test(origin);
   if (!okOrigin) return json({ error: "forbidden" }, 0, 403);
   if (!(request.headers.get("Content-Type") || "").includes("application/json")) return json({ error: "bad request" }, 0, 415);
 
@@ -283,6 +300,7 @@ async function handleForm(request, env, ctx) {
     } catch {}
   }
 
+  if (Number(request.headers.get("Content-Length")) > 32000) return json({ error: "bad request" }, 0, 413);
   const raw = await request.text();
   if (raw.length > 8000) return json({ error: "bad request" }, 0, 413);
   let body;
@@ -295,10 +313,13 @@ async function handleForm(request, env, ctx) {
   if (body && body.website) return json({ ok: true }, 0);
 
   const type = body && body.type;
+  if (!(await withinDaily(env, await visitorKey(request, env), PER_VISITOR_DAILY))) return tooMany();
   // Class bookings are handled by worker/classes.js (D1, reminders, Brevo).
   if (type === "booking") return book(body.data, env, ctx);
   const checked = checkForm(type, (body && body.data) || {});
   if (checked.error) return json({ error: checked.error, field: checked.field }, 0, 422);
+
+  if (checked.data.email && !(await withinDaily(env, "to:" + checked.data.email, PER_EMAIL_DAILY))) return tooMany();
 
   if (!env.SHEETS_URL || !env.FORM_SECRET) return json({ error: "not connected" }, 0, 503);
   try {
@@ -315,6 +336,17 @@ async function handleForm(request, env, ctx) {
   } catch (e) {
     console.log("form forward failed", type, String(e));
     return json({ error: "save failed" }, 0, 502);
+  }
+}
+
+// Rate limit per visitor (Cloudflare's rate limiting binding, see wrangler.jsonc).
+async function overLimit(request, env) {
+  if (!env.API_LIMIT) return false;
+  try {
+    const { success } = await env.API_LIMIT.limit({ key: request.headers.get("CF-Connecting-IP") || "unknown" });
+    return !success;
+  } catch {
+    return false; // If the limiter itself fails, serve the request rather than block real visitors.
   }
 }
 
@@ -337,8 +369,16 @@ const staleKey = (url) => new Request("https://stale.internal" + url.pathname + 
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    // Join links in class emails, and unsubscribe links (worker/classes.js).
-    if (url.pathname.startsWith("/join/")) return join(url, env, ctx);
+    // Names, phones and join links must never travel over plain http.
+    if (url.protocol === "http:" && /(^|\.)healthywealthy\.club$/.test(url.hostname)) {
+      url.protocol = "https:";
+      return Response.redirect(url.href, 308);
+    }
+    const ours = /^\/(api|join|unsubscribe)\//.test(url.pathname);
+    if (ours && url.pathname !== "/api/form" && (await overLimit(request, env)))
+      return json({ error: "too many requests, try again in a minute" }, 0, 429, { "Retry-After": "60" });
+    // Join links in class emails, and unsubscribe links (worker/classes.js). Only a real visit counts as attendance.
+    if (url.pathname.startsWith("/join/")) return join(url, env, ctx, request.method === "GET");
     if (url.pathname.startsWith("/unsubscribe/")) return unsubscribe(request, url, env, ctx);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
 
@@ -347,6 +387,7 @@ export default {
       if (request.method !== "POST") return json({ error: "method not allowed" }, 0, 405, { Allow: "POST" });
       return handleForm(request, env, ctx);
     }
+    if (request.method === "POST" && Number(request.headers.get("Content-Length")) > 1000000) return json({ error: "too large" }, 0, 413);
     // The class timetable from the sheet, without Meet links.
     if (url.pathname === "/api/timetable/refresh" && request.method === "POST") return refreshTimetable(request, env, ctx);
     if (url.pathname === "/api/timetable" && request.method === "GET") return publicTimetable(env, ctx);
@@ -357,17 +398,6 @@ export default {
     if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "method not allowed" }, 0, 405, { Allow: "GET, HEAD" });
     // Long query strings are never needed and only make cache keys and logs bigger.
     if (url.search.length > 120) return json({ error: "bad request" }, 0, 400);
-
-    // Rate limit per visitor (Cloudflare's rate limiting binding, see wrangler.jsonc).
-    if (env.API_LIMIT) {
-      const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-      try {
-        const { success } = await env.API_LIMIT.limit({ key: ip });
-        if (!success) return json({ error: "too many requests, try again in a minute" }, 0, 429, { "Retry-After": "60" });
-      } catch {
-        // If the limiter itself fails, serve the request rather than block real visitors.
-      }
-    }
 
     // Edge cache: one Yahoo round trip serves every visitor for the cache lifetime.
     const cache = typeof caches !== "undefined" ? caches.default : null;

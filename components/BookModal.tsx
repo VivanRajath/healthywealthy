@@ -32,7 +32,7 @@ export function BookModal({ open, onClose, slug, session }: { open: boolean; onC
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
   const [fail, setFail] = useState("");
-  const [done, setDone] = useState<null | { mode: "link" | "confirm"; again: boolean; email: string; s: Session; remindAt?: number; every: boolean }>(null);
+  const [done, setDone] = useState<null | { mode: "link" | "confirm"; again: boolean; emailed: boolean; email: string; s: Session; remindAt?: number; every: boolean }>(null);
   const form = useRef<HTMLFormElement>(null);
   const opener = useRef<HTMLElement | null>(null);
 
@@ -71,7 +71,7 @@ export function BookModal({ open, onClose, slug, session }: { open: boolean; onC
     const res = await sendForm("booking", { slug, session: chosen!.key, name, phone, email, place, daily, every }, v("website"));
     setBusy(false);
     if (res.ok) {
-      setDone({ mode: res.mode === "link" ? "link" : "confirm", again: !!res.again, email, s: chosen!, remindAt: res.remindAt, every });
+      setDone({ mode: res.mode === "link" ? "link" : "confirm", again: !!res.again, emailed: res.emailed !== false, email, s: chosen!, remindAt: res.remindAt, every });
       return;
     }
     if (res.field && order.includes(res.field as Field)) {
@@ -126,9 +126,18 @@ export function BookModal({ open, onClose, slug, session }: { open: boolean; onC
           {done ? (
             <div className="bm__done" role="status">
               <CircleCheck size={40} strokeWidth={1.4} aria-hidden />
-              <Dialog.Title className="bm__title">{done.mode === "link" ? "Your link is on its way." : done.again ? "You're already booked." : "You're booked."}</Dialog.Title>
+              <Dialog.Title className="bm__title">{done.mode === "link" && done.emailed ? "Your link is on its way." : done.again ? "You're already booked." : "You're booked."}</Dialog.Title>
               <p id="bk-lead">
-                {done.mode === "link" ? (
+                {!done.emailed ? (
+                  <>
+                    Your place in <strong>{name}</strong>, {relDay(done.s.date, now).toLowerCase()} at {clock(done.s.time)}, is saved, but we could not send
+                    the email just now.{" "}
+                    <a className="link" href={contact.whatsapp} target="_blank" rel="noopener noreferrer">
+                      Message us on WhatsApp
+                    </a>{" "}
+                    and we will send you the join link.
+                  </>
+                ) : done.mode === "link" ? (
                   <>
                     We have emailed the join link for <strong>{name}</strong> to <strong>{done.email}</strong>.{" "}
                     {now >= done.s.start ? "The class is live, join now." : `It starts at ${clock(done.s.time)}.`}
@@ -142,7 +151,7 @@ export function BookModal({ open, onClose, slug, session }: { open: boolean; onC
                 )}
               </p>
               {done.every && <p>You will also get the link 30 minutes before every {name} class. Each email has a link to stop them.</p>}
-              <p className="reg__spam">Not in your inbox in a few minutes? Check your Spam or Promotions folder.</p>
+              {done.emailed && <p className="reg__spam">Not in your inbox in a few minutes? Check your Spam or Promotions folder.</p>}
               <Dialog.Close className="btn btn--ghost bm__btn">Done</Dialog.Close>
             </div>
           ) : !cls || cls.status !== "Active" || !sessions.length ? (

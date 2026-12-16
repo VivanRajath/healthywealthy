@@ -52,6 +52,7 @@ export function JoinPopup() {
   const [open, setOpen] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [sent, setSent] = useState<string | null>(null);
+  const [mailed, setMailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [fail, setFail] = useState("");
   const form = useRef<HTMLFormElement>(null);
@@ -115,6 +116,7 @@ export function JoinPopup() {
       return;
     }
     write("joined");
+    setMailed(!!res.emailed);
     setSent(name.split(" ")[0]);
   }
 
@@ -153,8 +155,8 @@ export function JoinPopup() {
             <div className="bm__done" role="status">
               <CircleCheck size={40} strokeWidth={1.4} aria-hidden />
               <Dialog.Title className="bm__title">Welcome, {sent}.</Dialog.Title>
-              <p id="jp-lead">You are in the 1% club. We have emailed you a welcome, and we will be in touch within one working day with how to join the sessions.</p>
-              <p className="reg__spam">Not in your inbox? Check your Spam or Promotions folder.</p>
+              <p id="jp-lead">You are in the 1% club. {mailed && "We have emailed you a welcome, and "}{mailed ? "we" : "We"} will be in touch within one working day with how to join the sessions.</p>
+              {mailed && <p className="reg__spam">Not in your inbox? Check your Spam or Promotions folder.</p>}
               <Dialog.Close className="btn btn--ghost bm__btn">Done</Dialog.Close>
             </div>
           ) : (
