@@ -1,0 +1,148 @@
+/* ---------- Christmas season (components/Christmas.tsx). Shown only while <html> has "xmas". ---------- */
+.xmas-only {
+  display: none;
+}
+
+/* Santa hat on the club's seal, in the nav, the menu and the footer. */
+.xmas .brand {
+  position: relative;
+}
+
+.xmas .brand__hat {
+  display: block;
+  position: absolute;
+  z-index: 1;
+  left: calc(-9px * var(--k));
+  top: calc(-17px * var(--k));
+  width: calc(30px * var(--k));
+  height: calc(30px * var(--k));
+  transform: rotate(-24deg);
+  pointer-events: none;
+}
+
+.xmas .foot .brand__hat {
+  left: calc(-12px * var(--k));
+  top: calc(-23px * var(--k));
+  width: calc(42px * var(--k));
+  height: calc(42px * var(--k));
+}
+
+/* Falling snow over every page. It never takes clicks. */
+.xmas .xmas-snow {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.xmas-snow img {
+  position: absolute;
+  top: -24px;
+  opacity: 0.8;
+  animation: xmas-fall linear infinite;
+  will-change: transform;
+}
+
+.xmas-snow img.is-far {
+  opacity: 0.45;
+}
+
+@keyframes xmas-fall {
+  from {
+    transform: translate3d(0, -24px, 0) rotate(0deg);
+  }
+  to {
+    transform: translate3d(var(--drift, 0px), 105vh, 0) rotate(240deg);
+  }
+}
+
+/* Ornaments hanging from the top of the home page hero. */
+.xmas .xmas-hang {
+  display: block;
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.xmas-hang__item {
+  position: absolute;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform-origin: 50% 0;
+  animation: xmas-sway 5s ease-in-out infinite alternate;
+}
+
+.xmas-hang__item i {
+  display: block;
+  width: 1px;
+  background: linear-gradient(to bottom, transparent, rgba(255, 255, 255, 0.45));
+}
+
+.xmas-hang__item img {
+  display: block;
+  margin-top: -3px;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.4));
+}
+
+@keyframes xmas-sway {
+  from {
+    transform: rotate(-4deg);
+  }
+  to {
+    transform: rotate(4deg);
+  }
+}
+
+/* Holly on the top corners of the footer. */
+.xmas .xmas-holly {
+  display: flex;
+  justify-content: space-between;
+  position: absolute;
+  inset: calc(-30px * var(--k)) calc(16px * var(--k)) auto;
+  pointer-events: none;
+}
+
+.xmas-holly img:last-child {
+  transform: scaleX(-1);
+}
+
+/* Phones: fewer ornaments so the hero text stays clear, and less snow. */
+@media (max-width: 720px) {
+  .xmas-hang__item:nth-child(2),
+  .xmas-hang__item:nth-child(3),
+  .xmas-hang__item:nth-child(4),
+  .xmas-hang__item:nth-child(5) {
+    display: none;
+  }
+
+  .xmas-hang__item img {
+    width: 34px;
+    height: 34px;
+  }
+
+  .xmas-snow img:nth-child(2n) {
+    display: none;
+  }
+
+  .xmas-holly img {
+    width: 42px;
+    height: 42px;
+  }
+}
+
+/* People who ask for less motion get still decorations and no falling snow. */
+@media (prefers-reduced-motion: reduce) {
+  .xmas .xmas-snow {
+    display: none;
+  }
+
+  .xmas-hang__item {
+    animation: none;
+  }
+}

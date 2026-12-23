@@ -4,6 +4,8 @@ import { ModeProvider } from "@/components/ModeProvider";
 import { MarketProvider } from "@/components/MarketProvider";
 import { Depth3D } from "@/components/Depth3D";
 import { Prewarm } from "@/components/Prewarm";
+import { Snow } from "@/components/Christmas";
+import "./xmas.css";
 import "./globals.css";
 import "./site.css";
 import "./markets.css";
@@ -56,7 +58,7 @@ export const viewport: Viewport = {
   Runs before the page paints: restores the chosen side, then lets the hero text animate in
   on the first frames (without waiting for the page's scripts to load).
 */
-const boot = `try{var d=document.documentElement,m=localStorage.getItem('hw-mode');if(m==='wealth'||m==='health'){d.dataset.mode=m}if(matchMedia('(prefers-reduced-motion: reduce)').matches){d.classList.add('is-ready')}else{requestAnimationFrame(function(){requestAnimationFrame(function(){d.classList.add('is-ready')})})}}catch(e){d.classList.add('is-ready')}`;
+const boot = `try{var d=document.documentElement;if(Date.now()<Date.UTC(2027,0,6,18,30)){d.classList.add('xmas')}}catch(e){}try{var d=document.documentElement,m=localStorage.getItem('hw-mode');if(m==='wealth'||m==='health'){d.dataset.mode=m}if(matchMedia('(prefers-reduced-motion: reduce)').matches){d.classList.add('is-ready')}else{requestAnimationFrame(function(){requestAnimationFrame(function(){d.classList.add('is-ready')})})}}catch(e){d.classList.add('is-ready')}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -70,6 +72,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <MarketProvider>
             <Depth3D />
             <Prewarm />
+            <Snow />
             {children}
           </MarketProvider>
         </ModeProvider>

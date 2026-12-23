@@ -9,6 +9,7 @@ import { Orb } from "./SButton";
 import { fmt, pct } from "@/lib/market";
 import { img, type Mode } from "@/lib/content";
 import { debounce, fitCanvas, onVisible, pointer, prefersReduced, rgb, trackPointer } from "@/lib/fx";
+import { HeroOrnaments } from "./Christmas";
 
 /*
   Particle hero. A few thousand points gather into the person holding a tree pose on
@@ -400,6 +401,7 @@ export function Hero() {
     <section className={`hero${mode === "wealth" ? " is-wealth" : ""}`} id="top">
       <i className="hero__sun" aria-hidden />
       <canvas className="hero__canvas" ref={canvas} aria-hidden />
+      <HeroOrnaments />
       <div className="wrap hero__wrap">
         <div className="hero__text">
           <p className="pill">

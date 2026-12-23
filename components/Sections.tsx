@@ -3,6 +3,7 @@ import { contact } from "@/lib/contact";
 import { InstagramIcon } from "./InstagramIcon";
 import { Logo } from "./Logo";
 import { FootWord } from "./FootWord";
+import { FootHolly } from "./Christmas";
 import { riskLine } from "@/lib/content";
 import { classes } from "@/lib/classes";
 
@@ -16,6 +17,7 @@ const cols = [
 export function Footer() {
   return (
     <footer className="foot">
+      <FootHolly />
       <div className="wrap">
         <div className="foot__top">
           <div className="foot__brand">
