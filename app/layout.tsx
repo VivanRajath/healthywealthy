@@ -5,6 +5,7 @@ import { MarketProvider } from "@/components/MarketProvider";
 import { Depth3D } from "@/components/Depth3D";
 import { Prewarm } from "@/components/Prewarm";
 import { Snow } from "@/components/Christmas";
+import { WhatsAppFloat } from "@/components/WhatsAppFloat";
 import "./xmas.css";
 import "./globals.css";
 import "./site.css";
@@ -74,6 +75,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Prewarm />
             <Snow />
             {children}
+            <WhatsAppFloat />
           </MarketProvider>
         </ModeProvider>
       </body>

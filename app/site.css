@@ -3130,3 +3130,127 @@ html.is-ready .hero__switch {
     display: none;
   }
 }
+
+/* ---------- WhatsApp button, fixed in the bottom right corner (components/WhatsAppFloat.tsx) ---------- */
+.wa-float {
+  position: fixed;
+  right: calc(22px + env(safe-area-inset-right));
+  bottom: calc(22px + env(safe-area-inset-bottom));
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.wa-float__icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #25d366;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  transition: transform 0.25s ease;
+}
+
+/* A soft ring that keeps pulsing out from the button. */
+.wa-float__icon::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(37, 211, 102, 0.55);
+  animation: wa-pulse 2.4s ease-out infinite;
+}
+
+.wa-float__icon img {
+  display: block;
+}
+
+.xmas .wa-float__hat {
+  display: block;
+  position: absolute;
+  left: -6px;
+  top: -22px;
+  transform: rotate(-22deg);
+  pointer-events: none;
+}
+
+.wa-float__label {
+  padding: 10px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line2);
+  background: rgba(16, 16, 18, 0.88);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(8px);
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.wa-float:hover .wa-float__label,
+.wa-float:focus-visible .wa-float__label {
+  opacity: 1;
+  transform: none;
+}
+
+.wa-float:hover .wa-float__icon {
+  transform: scale(1.06);
+}
+
+.wa-float:focus-visible {
+  outline: none;
+}
+
+.wa-float:focus-visible .wa-float__icon {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+@keyframes wa-pulse {
+  from {
+    transform: scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+/* Phones: a little smaller, and no hover label. */
+@media (max-width: 640px) {
+  .wa-float {
+    right: calc(14px + env(safe-area-inset-right));
+    bottom: calc(14px + env(safe-area-inset-bottom));
+  }
+
+  .wa-float__icon {
+    width: 52px;
+    height: 52px;
+  }
+
+  .wa-float__label {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wa-float__icon::before {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* Keep the hero's side switch clear of the WhatsApp button in the corner. */
+@media (min-width: 641px) {
+  .hero__switch {
+    margin-right: 64px;
+  }
+}
