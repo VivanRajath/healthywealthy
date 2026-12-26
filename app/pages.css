@@ -1197,3 +1197,56 @@ a.pg__row:hover {
     position: static;
   }
 }
+
+/* The gold guide (/gold): numbered steps, small headings and a list of terms. */
+.legal__body ol {
+  margin: 0 0 calc(14px * var(--k));
+  max-width: 68ch;
+  padding-left: 20px;
+  line-height: 1.65;
+  color: var(--ink-soft);
+}
+
+.legal__body h3 {
+  margin: calc(22px * var(--k)) 0 calc(8px * var(--k));
+  font-size: calc(17px * var(--k));
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.legal__terms {
+  display: grid;
+  grid-template-columns: minmax(0, 13em) minmax(0, 1fr);
+  max-width: 68ch;
+  margin: 0;
+  border-top: 1px dashed var(--line2);
+}
+
+.legal__terms dt,
+.legal__terms dd {
+  margin: 0;
+  padding: 12px 0;
+  border-bottom: 1px dashed var(--line2);
+  line-height: 1.55;
+}
+
+.legal__terms dt {
+  padding-right: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.legal__terms dd {
+  color: var(--ink-soft);
+}
+
+@media (max-width: 640px) {
+  .legal__terms {
+    grid-template-columns: 1fr;
+  }
+
+  .legal__terms dt {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+}

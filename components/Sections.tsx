@@ -4,12 +4,12 @@ import { InstagramIcon } from "./InstagramIcon";
 import { Logo } from "./Logo";
 import { FootWord } from "./FootWord";
 import { FootHolly } from "./Christmas";
-import { riskLine } from "@/lib/content";
+import { goldRisk } from "@/lib/content";
 import { classes } from "@/lib/classes";
 
 const cols = [
   { title: "Classes", links: classes.map((c) => [c.name, `/classes/${c.slug}/`]) },
-  { title: "Wealth", links: [["How copy-trading works", "/#wealth"], ["Markets", "/#markets"], ["Fees", "/#faq"], ["Risk disclosure", "/#risk"]] },
+  { title: "Wealth", links: [["How copy-trading works", "/#wealth"], ["Gold chart", "/#markets"], ["Gold trading guide", "/gold/"], ["Fees", "/#faq"], ["Risk disclosure", "/#risk"]] },
   { title: "Club", links: [["About us", "/about"], ["Services", "/services"], ["30 day challenge", "/#challenge"], ["Leaderboard", "/leaderboards"], ["Blog", "/blogs"], ["Join free", "/#join"]] },
 ];
 
@@ -77,8 +77,7 @@ export function Footer() {
         <div className="foot__risk" id="risk">
           <h3>Risk disclosure</h3>
           <p>
-            {riskLine} Copy-trading places real trades in your own trading account, and you can lose some or all of the money you trade with. Any daily or
-            monthly figure we mention is a target, not an assurance of returns. The trading institute is a separate entity and is not part of this
+            {goldRisk} Any daily or monthly figure we mention is a target, not an assurance of returns. The trading institute is a separate entity and is not part of this
             programme. Please read the full terms and consider your own circumstances before linking an account.
           </p>
         </div>

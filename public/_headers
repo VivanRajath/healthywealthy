@@ -1,9 +1,10 @@
 # Security and caching headers for every page and file (Cloudflare Workers static assets).
-# Outside hosts the pages load from: images.unsplash.com (photos) and assets.mixkit.co (videos).
+# Outside hosts the pages load from: images.unsplash.com (photos), assets.mixkit.co (videos), and TradingView's
+# chart widget (script from s3.tradingview.com, chart in a frame from tradingview-widget.com) for the XAUUSD chart.
 # Next.js puts small inline scripts in each page, so script-src keeps 'unsafe-inline'.
 
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' https://assets.mixkit.co; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'; worker-src 'self'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https://s3.tradingview.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' https://assets.mixkit.co; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; frame-src https://www.tradingview-widget.com https://s.tradingview.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'; worker-src 'self'; upgrade-insecure-requests
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY

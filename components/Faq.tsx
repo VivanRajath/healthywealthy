@@ -27,7 +27,12 @@ const faqs: { cat: Exclude<Cat, "All">; q: string; a: string }[] = [
   {
     cat: "Wealth",
     q: "How does copy-trading work?",
-    a: "You link your trading account. Every master account trade is placed in yours, sized to your balance.",
+    a: "You link your own trading account. Gold (XAUUSD) trades from the master account are placed in yours, sized to your balance and settings.",
+  },
+  {
+    cat: "Wealth",
+    q: "What is XAUUSD?",
+    a: "Gold priced in US dollars. On a trading platform it may be a derivative, so it does not necessarily mean you own physical gold. The gold guide explains more.",
   },
   {
     cat: "Wealth",
@@ -47,7 +52,17 @@ const faqs: { cat: Exclude<Cat, "All">; q: string; a: string }[] = [
   {
     cat: "Wealth",
     q: "Is profit guaranteed?",
-    a: `No. We target about 1% on trading days, but some days end in a loss. ${riskLine}`,
+    a: `No. Copied trades can lose money, and no fixed or guaranteed return is promised. ${riskLine}`,
+  },
+  {
+    cat: "Wealth",
+    q: "Will my result be the same as the master account?",
+    a: "Not necessarily. Timing, execution prices, spreads, slippage, fees, overnight charges, your balance and your copy settings can all change the result.",
+  },
+  {
+    cat: "Wealth",
+    q: "Can Indian residents take part?",
+    a: "RBI rules allow forex transactions by Indian residents only through authorised persons and RBI-authorised platforms or recognised exchanges. Check that your broker and platform are permitted where you live, and get professional advice before taking part.",
   },
   {
     cat: "Wealth",

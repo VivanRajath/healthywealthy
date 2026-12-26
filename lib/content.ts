@@ -28,6 +28,10 @@ export const brand = {
   tagline: "1% better, every day.",
 };
 
+/* The full risk disclosure for gold (XAUUSD) trading and copy-trading, from the club's XAUUSD document. */
+export const goldRisk =
+  "XAUUSD trading and copy-trading involve significant risk and may not be suitable for everyone. XAUUSD may be offered as a derivative or other product; it does not necessarily represent ownership of physical gold. Gold prices can move rapidly, and leverage may magnify both gains and losses. You may lose some or all of the funds committed. Copy-trading does not guarantee profit or ensure that your results will match those of the strategy provider. Execution prices, timing, spreads, slippage, fees, financing charges and account settings can affect results. Past performance is not a reliable indicator of future results. No fixed or guaranteed return is promised. Review the product terms, provider, platform, fees and applicable legal requirements before participating.";
+
 /* One place for the risk line so every wealth surface says the same thing. */
 export const riskLine =
   "Trading involves risk and losses can occur. Profit targets are goals, not guarantees, and past results do not predict future results.";
@@ -188,9 +192,9 @@ export const content: Record<Mode, ModeContent> = {
           delta: "Sized to your balance",
           points: [28, 34, 30, 38, 35, 42, 40, 47, 45],
           rows: [
-            ["10:02", "Buy RELIANCE"],
-            ["11:47", "Sell TCS"],
-            ["14:15", "Buy GOLDBEES"],
+            ["10:02", "Buy XAUUSD"],
+            ["11:47", "Sell XAUUSD"],
+            ["14:15", "Buy XAUUSD"],
           ],
           cta: "View trades",
         },

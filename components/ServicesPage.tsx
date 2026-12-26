@@ -1,4 +1,4 @@
-import { ArrowUpRight, HeartPulse, Coins, Video, Flame, Users, Search, ChartCandlestick, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, HeartPulse, Coins, Video, Flame, Users, BookOpen, ChartCandlestick, ShieldCheck } from "lucide-react";
 import { Orb } from "./SButton";
 import { content, img, riskLine } from "@/lib/content";
 import { classes } from "@/lib/classes";
@@ -32,13 +32,15 @@ const health = [
 const tools = [
   {
     icon: ChartCandlestick,
-    title: "Live NSE and BSE prices",
-    text: "NIFTY 50, SENSEX, bank and IT indices, leading stocks and a sector heat map, through the trading day.",
+    href: "/#markets",
+    title: "Live XAUUSD gold chart",
+    text: "Gold priced in US dollars on a TradingView chart, on the Wealth side of the home page.",
   },
   {
-    icon: Search,
-    title: "Stock lookup",
-    text: "Search any NSE or BSE company by name or symbol and see its price, day range and 52 week range.",
+    icon: BookOpen,
+    href: "/gold/",
+    title: "Gold trading guide",
+    text: "What XAUUSD is, how gold trading and copy-trading work, and the risks, in plain words.",
   },
 ];
 
@@ -169,9 +171,9 @@ export function ServicesPage() {
               </div>
             </dl>
             <ul className="pg__tools">
-              {tools.map(({ icon: Icon, title, text }) => (
+              {tools.map(({ icon: Icon, href, title, text }) => (
                 <li key={title}>
-                  <a href="/#markets">
+                  <a href={href}>
                     <span className="pg__icon" aria-hidden>
                       <Icon size={20} strokeWidth={1.6} />
                     </span>
