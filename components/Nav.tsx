@@ -20,7 +20,7 @@ const links: { href: string; label: string; mode?: Mode }[] = [
   { href: "/#challenge", label: "Challenge", mode: "health" },
   { href: "/leaderboards", label: "Leaderboard", mode: "health" },
   { href: "/#wealth", label: "Wealth", mode: "wealth" },
-  { href: "/#markets", label: "Gold chart", mode: "wealth" },
+  { href: "/#markets", label: "Live charts", mode: "wealth" },
   { href: "/gold", label: "Gold guide", mode: "wealth" },
   { href: "/#faq", label: "Questions" },
 ];

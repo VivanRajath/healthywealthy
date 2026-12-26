@@ -16,7 +16,7 @@ import { JoinPopup } from "@/components/JoinPopup";
 /*
   Second design. The page opens on the hero, then: why 1%, the two sides,
   the phone with its video, inside the habit (photos that fold into one frame and change part by part), Health
-  and the classes, the 30 day challenge, Wealth with the live market terminal
+  and the classes, the 30 day challenge, Wealth with the live gold and crypto charts
   (member stories are off for now), questions, and the enquiry form.
   Health and Wealth are split: the side chosen in the nav (or the two sides section) decides which
   sections, parts, videos, quotes and questions show.

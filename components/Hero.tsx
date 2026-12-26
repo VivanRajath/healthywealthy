@@ -347,9 +347,8 @@ function createParticles(c: HTMLCanvasElement, first: Mode): Engine {
 /* What is on today, under the headline. The Wealth side shows the market. */
 function Facts() {
   const { mode } = useMode();
-  const { indices, live, open } = useMarket();
-  const nifty = indices[0];
-  const c = pct(nifty);
+  const { gold, live, open } = useMarket();
+  const c = pct(gold);
   const facts =
     mode === "health"
       ? [
@@ -357,7 +356,7 @@ function Facts() {
           { k: "Live, every morning", v: "5:30 am" },
         ]
       : [
-          { k: live ? (open ? "NIFTY 50, live" : "NIFTY 50, at close") : "NIFTY 50", v: fmt(nifty.price), d: `${c >= 0 ? "+" : ""}${c.toFixed(2)}%`, up: c >= 0 },
+          { k: live ? (open ? "Gold, USD per oz, live" : "Gold, USD per oz, at close") : "Gold, USD per oz", v: "$" + fmt(gold.price), d: `${c >= 0 ? "+" : ""}${c.toFixed(2)}%`, up: c >= 0 },
           { k: "Profit share", v: "50%" },
           { k: "Other fees", v: "None" },
         ];

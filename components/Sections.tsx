@@ -9,7 +9,7 @@ import { classes } from "@/lib/classes";
 
 const cols = [
   { title: "Classes", links: classes.map((c) => [c.name, `/classes/${c.slug}/`]) },
-  { title: "Wealth", links: [["How copy-trading works", "/#wealth"], ["Gold chart", "/#markets"], ["Gold trading guide", "/gold/"], ["Fees", "/#faq"], ["Risk disclosure", "/#risk"]] },
+  { title: "Wealth", links: [["How copy-trading works", "/#wealth"], ["Gold and crypto charts", "/#markets"], ["Gold trading guide", "/gold/"], ["Fees", "/#faq"], ["Risk disclosure", "/#risk"]] },
   { title: "Club", links: [["About us", "/about"], ["Services", "/services"], ["30 day challenge", "/#challenge"], ["Leaderboard", "/leaderboards"], ["Blog", "/blogs"], ["Join free", "/#join"]] },
 ];
 

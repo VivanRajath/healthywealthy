@@ -6,7 +6,7 @@ import { useMarket } from "./MarketProvider";
 import { fmt, pct, type Quote } from "@/lib/market";
 
 /* Price that flashes green or red when it moves. */
-export function Tick({ q, decimals = 2, className = "" }: { q: Quote; decimals?: number; className?: string }) {
+export function Tick({ q, decimals, className = "" }: { q: Quote; decimals?: number; className?: string }) {
   const prev = useRef(q.price);
   const dir = q.price > prev.current ? "up" : q.price < prev.current ? "down" : "";
   useEffect(() => {
@@ -33,14 +33,14 @@ export function Change({ q, showIcon = true }: { q: Quote; showIcon?: boolean })
 }
 
 export function TickerTape() {
-  const { indices, stocks, live, open } = useMarket();
-  const items = [...indices, ...stocks];
+  // Gold and crypto in US dollars. Crypto never closes, so the tape reads as live once prices load.
+  const { quotes: items, live } = useMarket();
 
   return (
-    <div className={`tape${live && !open ? " is-closed" : ""}`} aria-label="Market prices">
+    <div className="tape" aria-label="Gold and crypto prices in US dollars">
       <span className="tape__status">
         <span className="pulse" aria-hidden />
-        {live ? (open ? "Live" : "Closed") : "Markets"}
+        {live ? "Live" : "Gold, crypto"}
       </span>
       <div className="tape__viewport">
         <div className="tape__track">

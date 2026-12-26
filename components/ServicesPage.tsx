@@ -33,8 +33,8 @@ const tools = [
   {
     icon: ChartCandlestick,
     href: "/#markets",
-    title: "Live XAUUSD gold chart",
-    text: "Gold priced in US dollars on a TradingView chart, on the Wealth side of the home page.",
+    title: "Live gold and crypto charts",
+    text: "TradingView charts for gold (XAUUSD), Bitcoin and Ethereum on the Wealth side of the home page, and live prices in the menu.",
   },
   {
     icon: BookOpen,

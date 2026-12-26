@@ -8,28 +8,16 @@ import { leaderboardApi, rebuildBoard, refreshBoard } from "./leaderboard.js";
   so visitors never call Yahoo themselves and the page stays fast.
 */
 
-// Site symbol -> Yahoo symbol. Only these are served, so the API cannot be used as an open proxy.
+// Site symbol -> Yahoo symbol: gold and crypto only. Only these are served, so the API cannot be used as an open proxy.
+// Gold is COMEX gold futures (GC=F), which follows the spot XAUUSD price closely; Yahoo has no spot XAUUSD feed.
 const SYMBOLS = {
-  "NIFTY 50": "^NSEI",
-  SENSEX: "^BSESN",
-  "BANK NIFTY": "^NSEBANK",
-  "NIFTY IT": "^CNXIT",
-  RELIANCE: "RELIANCE.NS",
-  HDFCBANK: "HDFCBANK.NS",
-  TCS: "TCS.NS",
-  INFY: "INFY.NS",
-  ICICIBANK: "ICICIBANK.NS",
-  TMPV: "TMPV.NS",
-  ITC: "ITC.NS",
-  GOLDBEES: "GOLDBEES.NS",
-  // Sector indices for the heat map.
-  ENERGY: "^CNXENERGY",
-  AUTO: "^CNXAUTO",
-  FMCG: "^CNXFMCG",
-  PHARMA: "^CNXPHARMA",
-  METAL: "^CNXMETAL",
-  REALTY: "^CNXREALTY",
-  MEDIA: "^CNXMEDIA",
+  GOLD: "GC=F",
+  BTC: "BTC-USD",
+  ETH: "ETH-USD",
+  SOL: "SOL-USD",
+  XRP: "XRP-USD",
+  BNB: "BNB-USD",
+  DOGE: "DOGE-USD",
 };
 
 const RANGES = {
@@ -81,6 +69,8 @@ async function chart(yahoo, range, interval) {
 }
 
 const round = (v) => Math.round(v * 100) / 100;
+// Coins under a dollar (XRP, DOGE) need more than two decimals.
+const roundTo = (v) => (Math.abs(v) < 10 ? Math.round(v * 1e5) / 1e5 : round(v));
 
 function isOpen(meta) {
   const p = meta.currentTradingPeriod && meta.currentTradingPeriod.regular;
@@ -96,7 +86,7 @@ async function quotes() {
         const closes = ((res.indicators.quote[0] || {}).close || []).filter((v) => v != null);
         // About 40 points is plenty for a sparkline.
         const step = Math.max(1, Math.ceil(closes.length / 40));
-        const spark = closes.filter((_, i) => i % step === 0 || i === closes.length - 1).map(round);
+        const spark = closes.filter((_, i) => i % step === 0 || i === closes.length - 1).map(roundTo);
         const m = res.meta;
         return [sym, { price: m.regularMarketPrice, prevClose: m.chartPreviousClose ?? m.previousClose, spark, open: isOpen(m), time: m.regularMarketTime }];
       } catch {
@@ -106,8 +96,9 @@ async function quotes() {
   );
   const list = Object.fromEntries(entries.filter(([, v]) => v));
   if (!Object.keys(list).length) throw new Error("no quotes");
-  const nifty = list["NIFTY 50"];
-  return { open: nifty ? nifty.open : false, time: nifty ? nifty.time : null, quotes: list };
+  // "open" follows gold (closed at weekends); crypto trades around the clock.
+  const gold = list.GOLD;
+  return { open: gold ? gold.open : false, time: gold ? gold.time : null, quotes: list };
 }
 
 async function candles(sym, tf) {
@@ -121,47 +112,6 @@ async function candles(sym, tf) {
     out.push({ t, o: round(o), h: round(h), l: round(l), c: round(c), v: q.volume ? q.volume[i] || 0 : 0 });
   });
   return { open: isOpen(res.meta), candles: out };
-}
-
-/*
-  Stock lookup: any NSE or BSE listing, found by name or symbol. Only Indian listings (.NS, .BO)
-  are served, so these endpoints cannot be used as an open proxy either.
-*/
-const EXCHANGES = { NSI: "NSE", BSE: "BSE" };
-
-async function search(q) {
-  const j = await upstream(`/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=12&newsCount=0&listsCount=0`);
-  if (j) {
-    const results = ((j && j.quotes) || [])
-      .filter((x) => EXCHANGES[x.exchange] && /\.(NS|BO)$/.test(x.symbol || "") && (x.quoteType === "EQUITY" || x.quoteType === "ETF"))
-      .slice(0, 8)
-      .map((x) => ({ symbol: x.symbol, code: x.symbol.replace(/\.(NS|BO)$/, ""), name: x.longname || x.shortname || x.symbol, exchange: EXCHANGES[x.exchange] }));
-    return { results };
-  }
-  throw new Error("search unavailable");
-}
-
-async function lookup(symbol) {
-  const res = await chart(symbol, "1d", "5m");
-  const m = res.meta;
-  const closes = ((res.indicators.quote[0] || {}).close || []).filter((v) => v != null);
-  const step = Math.max(1, Math.ceil(closes.length / 40));
-  const spark = closes.filter((_, i) => i % step === 0 || i === closes.length - 1).map(round);
-  return {
-    symbol,
-    code: symbol.replace(/\.(NS|BO)$/, ""),
-    exchange: symbol.endsWith(".BO") ? "BSE" : "NSE",
-    name: m.longName || m.shortName || symbol,
-    price: m.regularMarketPrice,
-    prevClose: m.chartPreviousClose ?? m.previousClose,
-    high: m.regularMarketDayHigh,
-    low: m.regularMarketDayLow,
-    yearHigh: m.fiftyTwoWeekHigh,
-    yearLow: m.fiftyTwoWeekLow,
-    spark,
-    open: isOpen(m),
-    time: m.regularMarketTime,
-  };
 }
 
 const SECURITY = {
@@ -180,7 +130,8 @@ const json = (body, maxAge, status = 200, extra = {}) =>
 async function api(url) {
   if (url.pathname === "/api/quotes") {
     const q = await quotes();
-    return json(q, q.open ? 15 : 300);
+    // Crypto never closes, so prices stay fresh even when gold is shut for the weekend.
+    return json(q, q.open ? 15 : 60);
   }
   if (url.pathname === "/api/chart") {
     const sym = url.searchParams.get("sym");
@@ -188,17 +139,6 @@ async function api(url) {
     if (!SYMBOLS[sym] || !RANGES[tf]) return json({ error: "unknown symbol or timeframe" }, 3600, 400);
     const c = await candles(sym, tf);
     return json(c, tf === "1D" && c.open ? 30 : tf === "1D" || tf === "1W" ? 300 : 3600);
-  }
-  if (url.pathname === "/api/search") {
-    const q = (url.searchParams.get("q") || "").trim();
-    if (!/^[\p{L}\p{N} &.\-]{1,40}$/u.test(q)) return json({ results: [] }, 3600);
-    return json(await search(q), 86400);
-  }
-  if (url.pathname === "/api/quote") {
-    const sym = (url.searchParams.get("sym") || "").toUpperCase();
-    if (!/^[A-Z0-9&-]{1,20}\.(NS|BO)$/.test(sym)) return json({ error: "unknown symbol" }, 3600, 400);
-    const q = await lookup(sym);
-    return json(q, q.open ? 30 : 300);
   }
   return json({ error: "not found" }, 60, 404);
 }

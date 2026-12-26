@@ -896,7 +896,7 @@
   font-variant-numeric: tabular-nums lining-nums;
 }
 
-/* ---------- Gold (XAUUSD) chart from TradingView, in place of the NSE terminal ---------- */
+/* ---------- Gold (XAUUSD) chart from TradingView, the main chart on the Wealth side ---------- */
 .markets__guide {
   align-self: flex-start;
   display: inline-flex;
@@ -937,4 +937,41 @@
   .gold__chart {
     height: 440px;
   }
+}
+
+.gold__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.gold__tabs button {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1px solid var(--line2);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+
+.gold__tabs button small {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.gold__tabs button:hover {
+  color: var(--ink);
+}
+
+.gold__tabs button.is-active {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--ink);
 }

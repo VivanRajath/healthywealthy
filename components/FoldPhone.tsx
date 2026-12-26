@@ -62,8 +62,8 @@ const story: Record<
     },
   },
   wealth: {
-    lines: ["It starts at 9:15 when the market opens.", "Tap, and the club opens.", "Turn it sideways. This is how copying works."],
-    time: "9:15",
+    lines: ["Gold trades all week. Crypto never stops.", "Tap, and the club opens.", "Turn it sideways. This is how copying works."],
+    time: "9:00",
     notes: [
       {
         icon: "₹",
