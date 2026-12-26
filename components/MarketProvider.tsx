@@ -49,7 +49,8 @@ export function MarketProvider({ children }: { children: React.ReactNode }) {
     const pull = async () => {
       if (document.hidden) return;
       try {
-        const r = await fetch("/api/quotes");
+        // no-store: Cloudflare tells browsers to keep API answers for hours; the Worker caches them briefly instead.
+        const r = await fetch("/api/quotes", { cache: "no-store" });
         if (!r.ok) throw new Error(String(r.status));
         const f: Feed = await r.json();
         if (!alive) return;
