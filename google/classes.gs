@@ -12,7 +12,7 @@
  * Tabs the website fills in (view only):
  *   Class bookings, Nightly schedule, Class reminders (before every <class>),
  *   Attendance (who opened a join link: the leaderboard's source) plus one
- *   "<Class> attendance" tab per class, made on its first attendee, Leaderboard (month) and
+ *   "<Class> attendance" tab per class, kept in step with the Classes tab (syncClassTabs), Leaderboard (month) and
  *   Leaderboard (all time), rewritten every night at 9 pm, Email log
  *
  * The website reads the timetable from here every 2 minutes, so edits show up on the site and
@@ -75,6 +75,29 @@ var DEFAULT_SCHEDULE = [
 /* Class IDs that have a page on the website (lib/classes.ts). A new class needs a page from the developer. */
 var WEBSITE_PAGES = ["yoga", "meditation", "gratitude", "hooponopono", "visualization", "water-therapy"];
 
+/* The "<Class> attendance" tab for one class name, like "Yoga attendance". */
+function classAttendanceTab_(name) {
+  return { name: String(name).replace(/[\[\]*?\/\:]/g, " ").trim() + " attendance", headers: CLASS_TABS.attendance.headers };
+}
+
+/**
+ * Keeps one "<Class> attendance" tab per class in the Classes tab: makes the missing ones (with
+ * headings) and deletes empty ones (headings only) for classes no longer listed. A tab that has any
+ * attendance in it is never deleted. Runs from setupClasses, when the Classes tab is edited, and
+ * from the Healthy Wealthy menu.
+ */
+function syncClassTabs() {
+  var ss = classBook();
+  var t = readTimetable_();
+  var want = t.classes.map(function (c) { return classAttendanceTab_(c.name).name; });
+  t.classes.forEach(function (c) { classSheet_(classAttendanceTab_(c.name)); });
+  ss.getSheets().forEach(function (sh) {
+    var n = sh.getName();
+    if (!/ attendance$/.test(n) || n === CLASS_TABS.attendance.name || want.indexOf(n) >= 0) return;
+    if (sh.getLastRow() <= 1 && ss.getSheets().length > 1) ss.deleteSheet(sh);
+  });
+}
+
 /* Called from doPost in forms.gs for the class types. */
 function handleClass(type, d) {
   if (type === "timetable") return readTimetable_();
@@ -93,7 +116,7 @@ function handleClass(type, d) {
       // Everyone in "Attendance", and each class in its own tab, like "Yoga attendance".
       var att = [d.date, d.time, d.cls, d.teacher, d.name, d.email, d.phone, d.at, d.via];
       appendClassRow_(CLASS_TABS.attendance, att);
-      appendClassRow_({ name: String(d.cls).replace(/[\[\]*?\/\:]/g, " ").trim() + " attendance", headers: CLASS_TABS.attendance.headers }, att);
+      appendClassRow_(classAttendanceTab_(d.cls), att);
     } else if (type === "leaderboard") {
       writeBoard_(CLASS_TABS.boardMonth, d.month || [], d.updated);
       writeBoard_(CLASS_TABS.boardAll, d.all || [], d.updated);
@@ -229,6 +252,7 @@ function setupClasses() {
   if (schedule.getLastRow() === 1) schedule.getRange(2, 1, DEFAULT_SCHEDULE.length, 4).setValues(DEFAULT_SCHEDULE);
   var cancel = classSheet_(CLASS_TABS.cancel);
   ["bookings", "subs", "csubs", "attendance", "boardMonth", "boardAll", "log"].forEach(function (k) { classSheet_(CLASS_TABS[k]); });
+  syncClassTabs();
 
   // Status: Active or Paused.
   classes.getRange("C2:C").setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(["Active", "Paused"], true).setAllowInvalid(false).build());
@@ -267,6 +291,7 @@ function onOpen() {
     .createMenu("Healthy Wealthy")
     .addItem("Check the timetable", "checkTimetable")
     .addItem("Update the class dropdowns", "refreshCancelDropdown")
+    .addItem("Update the class attendance tabs", "syncClassTabs")
     .addToUi();
 }
 
@@ -316,6 +341,15 @@ function onClassesEdit(e) {
   if (name === CLASS_TABS.boardMonth.name || name === CLASS_TABS.boardAll.name) return pushBoard();
   if (name && watched.indexOf(name) < 0) return;
   pushTimetable();
+  // A class added, renamed or removed in Classes gets (or loses, if empty) its attendance tab.
+  if (name === CLASS_TABS.classes.name) {
+    try {
+      syncClassTabs();
+      refreshCancelDropdown();
+    } catch (err) {
+      Logger.log("Class tabs: " + err);
+    }
+  }
 }
 
 /* Sends the timetable to the website now. Can also be run by hand from the editor. */
