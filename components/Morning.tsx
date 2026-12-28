@@ -5,14 +5,15 @@ import { useTimetable } from "@/lib/useTimetable";
 import { classOf, clock, hhmm, relDay, upcoming, parseTime, type Session } from "@/lib/sessions";
 import { routine } from "@/lib/routine";
 import { getClass } from "@/lib/classes";
-import { photoFor } from "./NextUp";
 import { BookModal } from "./BookModal";
+import { Orb } from "./SButton";
 
 /*
   The morning timetable on the Health section, and the way to book from it.
   Fixed parts (wake up, fresh up, trading awareness) come from lib/routine.ts; every bookable
-  session comes from the Google Sheet for the chosen day. Sessions that share a start time are shown
-  side by side as a choice ("pick one"), so the 6:15 options follow whatever the sheet says.
+  session comes from the Google Sheet for the chosen day. Sessions that share a start time are
+  shown as a choice of one, so the 6:15 options follow whatever the sheet says.
+  Top: the "dawn bar", 5:00 to 7:00 drawn as the sky getting lighter, one segment per part.
 */
 
 type Row =
@@ -21,12 +22,14 @@ type Row =
   | { kind: "pick"; from: number; to: number; list: Session[] };
 
 const t12 = (mins: number) => clock(hhmm(mins)).replace(/ (am|pm)$/, "");
+const nameOf = (r: Row) => (r.kind === "fixed" ? r.title : r.kind === "one" ? r.s.name : "Your choice");
 
 export function Morning() {
   const { t, now, loaded } = useTimetable();
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   const [day, setDay] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Record<number, string>>({});
   const [booking, setBooking] = useState<{ slug: string; key: string } | null>(null);
   const onBook = useCallback((s: Session) => setBooking({ slug: s.slug, key: s.key }), []);
 
@@ -50,84 +53,119 @@ export function Morning() {
     return out.map((r, i) => ({ r, i })).sort((a, b) => a.r.from - b.r.from || rank(a.r) - rank(b.r) || a.i - b.i).map((x) => x.r);
   }, [list, chosen, t]);
 
+  // The bar covers the whole morning, first minute to last.
+  const start = Math.min(...rows.map((r) => r.from));
+  const end = Math.max(...rows.map((r) => r.to ?? r.from));
+  const span = Math.max(1, end - start);
+  const spans = rows.filter((r) => r.to !== undefined) as (Row & { to: number })[];
+  const ticks = [...new Set(rows.flatMap((r) => [r.from, r.to ?? r.from]))].sort((a, b) => a - b);
   const busy = !ready || !loaded;
 
   return (
-    <div className="morning" aria-busy={busy}>
-      <div className="morning__days" role="tablist" aria-label="Choose a day">
-        {days.map((d) => (
-          <button key={d} type="button" role="tab" aria-selected={d === chosen} className={d === chosen ? "is-on" : ""} onClick={() => setDay(d)}>
-            {relDay(d, now)}
-          </button>
-        ))}
-        <span className="morning__tz">India time</span>
+    <div className="mo" aria-busy={busy}>
+      <div className="mo__top">
+        <div className="mo__days" role="tablist" aria-label="Choose a day">
+          {days.map((d) => (
+            <button key={d} type="button" role="tab" aria-selected={d === chosen} className={d === chosen ? "is-on" : ""} onClick={() => setDay(d)}>
+              {relDay(d, now)}
+            </button>
+          ))}
+        </div>
+        <p className="mo__tz">All times are India time</p>
       </div>
 
-      <ol className="morning__list">
-        {rows.map((r) => (
-          <li key={`${r.kind}-${r.from}-${r.kind === "fixed" ? r.title : ""}`} className={`mrow mrow--${r.kind}`}>
-            <p className="mrow__time">
+      <div className="dawn" aria-hidden>
+        <div className="dawn__sky">
+          {spans.map((r) => (
+            <span
+              key={`${r.kind}-${r.from}`}
+              className={`dawn__seg${r.kind === "fixed" ? "" : " is-live"}`}
+              style={{ left: `${((r.from - start) / span) * 100}%`, width: `${((r.to - r.from) / span) * 100}%` }}
+            >
+              <b>{nameOf(r)}</b>
+            </span>
+          ))}
+        </div>
+        <div className="dawn__ticks">
+          {ticks.map((m) => (
+            <span key={m} style={{ left: `${((m - start) / span) * 100}%` }}>
+              {t12(m)}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <ol className="agenda">
+        {rows.map((r) => {
+          const time = (
+            <p className="agenda__time">
               {t12(r.from)}
-              {r.to !== undefined && <span>{` to ${t12(r.to)}`}</span>}
-              <small>am</small>
+              {r.to !== undefined && ` to ${t12(r.to)}`}
             </p>
-            <span className="mrow__dot" aria-hidden />
-            <div className="mrow__body">
-              {r.kind === "fixed" && (
-                <>
+          );
+          if (r.kind === "fixed")
+            return (
+              <li key={`f-${r.title}`} className="agenda__row is-fixed">
+                {time}
+                <div className="agenda__what">
                   <h3>{r.title}</h3>
                   <p>{r.text}</p>
-                </>
-              )}
-              {r.kind === "one" && <One s={r.s} onBook={onBook} />}
-              {r.kind === "pick" && (
-                <>
-                  <h3>
-                    Pick one <span>Book the session you want</span>
-                  </h3>
-                  <ul className="mpick">
-                    {r.list.map((s) => (
-                      <li key={s.slug}>
-                        <button type="button" onClick={() => onBook(s)} aria-label={`Book ${s.name}, ${clock(s.time)}`}>
-                          <img src={photoFor(s.slug, classOf(t, s.slug)?.image).replace("w=1400", "w=700")} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
-                          <span className="mpick__name">{s.name}</span>
-                          <span className="mpick__go">Book</span>
-                        </button>
-                        {getClass(s.slug) && (
-                          <a className="mpick__more" href={`/classes/${s.slug}/`}>
-                            About {s.name}
-                          </a>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </div>
-          </li>
-        ))}
+                </div>
+              </li>
+            );
+          if (r.kind === "one") {
+            const cls = classOf(t, r.s.slug);
+            return (
+              <li key={`o-${r.from}`} className="agenda__row">
+                {time}
+                <div className="agenda__what">
+                  <h3>{getClass(r.s.slug) ? <a href={`/classes/${r.s.slug}/`}>{r.s.name}</a> : r.s.name}</h3>
+                  <p>
+                    {cls?.teacher ? `With ${cls.teacher}. ` : ""}Live on Google Meet, {cls?.duration || 60} minutes
+                  </p>
+                </div>
+                <button className="btn btn--orb btn--sm agenda__book" type="button" onClick={() => onBook(r.s)}>
+                  Book {r.s.name} <Orb />
+                </button>
+              </li>
+            );
+          }
+          const sel = r.list.find((s) => s.slug === picked[r.from]) || r.list[0];
+          return (
+            <li key={`p-${r.from}`} className="agenda__row is-pick">
+              {time}
+              <div className="agenda__what">
+                <h3>Choose one</h3>
+                <p>Live on Google Meet, {classOf(t, sel.slug)?.duration || 60} minutes</p>
+                <div className="choice" role="radiogroup" aria-label={`Sessions at ${clock(sel.time)}`}>
+                  {r.list.map((s) => (
+                    <button
+                      key={s.slug}
+                      type="button"
+                      role="radio"
+                      aria-checked={s.slug === sel.slug}
+                      className={s.slug === sel.slug ? "is-on" : ""}
+                      onClick={() => setPicked((p) => ({ ...p, [r.from]: s.slug }))}
+                    >
+                      {s.name}
+                    </button>
+                  ))}
+                </div>
+                {getClass(sel.slug) && (
+                  <p className="choice__about">
+                    {getClass(sel.slug)!.summary} <a href={`/classes/${sel.slug}/`}>More about {sel.name}</a>
+                  </p>
+                )}
+              </div>
+              <button className="btn btn--orb btn--sm agenda__book" type="button" onClick={() => onBook(sel)}>
+                Book {sel.name} <Orb />
+              </button>
+            </li>
+          );
+        })}
       </ol>
-      {!busy && !days.length && <p className="morning__empty">Session times show here once the timetable is set.</p>}
+      {!busy && !days.length && <p className="mo__empty">Session times show here once the timetable is set.</p>}
       <BookModal open={!!booking} onClose={() => setBooking(null)} slug={booking?.slug || "yoga"} session={booking?.key} />
-    </div>
-  );
-}
-
-function One({ s, onBook }: { s: Session; onBook: (s: Session) => void }) {
-  const { t } = useTimetable();
-  const cls = classOf(t, s.slug);
-  return (
-    <div className="mone">
-      <img className="mone__img" src={photoFor(s.slug, cls?.image).replace("w=1400", "w=400")} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
-      <div>
-        <h3>{getClass(s.slug) ? <a href={`/classes/${s.slug}/`}>{s.name}</a> : s.name}</h3>
-        <p>
-          {cls?.teacher ? `With ${cls.teacher}, ` : ""}Live on Google Meet, {cls?.duration || 60} min
-        </p>
-      </div>
-      <button className="btn btn--sm mone__book" type="button" onClick={() => onBook(s)}>
-        Book
-      </button>
     </div>
   );
 }
