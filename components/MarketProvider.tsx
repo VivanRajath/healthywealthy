@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
-import { initialQuotes, rng, gauss, type Quote } from "@/lib/market";
+import { initialQuotes, type Quote } from "@/lib/market";
 
 type Ctx = {
   // Gold first, then the coins.
@@ -27,14 +27,6 @@ const merge = (list: Quote[], f: Feed) =>
     const n = f.quotes[q.sym];
     return n ? { ...q, price: n.price, prevClose: n.prevClose, spark: n.spark } : q;
   });
-
-/* Random walk, used only when the live feed cannot be reached (local preview). */
-function step(list: Quote[], r: () => number, vol: number): Quote[] {
-  return list.map((q) => {
-    if (r() > 0.55) return q;
-    return { ...q, price: Math.max(0.00001, q.price * (1 + gauss(r) * vol)) };
-  });
-}
 
 export function MarketProvider({ children }: { children: React.ReactNode }) {
   const [quotes, setQuotes] = useState(initialQuotes);
@@ -71,17 +63,9 @@ export function MarketProvider({ children }: { children: React.ReactNode }) {
     const onShow = () => !document.hidden && pull();
     document.addEventListener("visibilitychange", onShow);
 
-    // Until live data arrives (or if it never does), keep the preview moving.
-    const r = rng(Date.now() % 100000);
-    const sim = window.setInterval(() => {
-      if (document.hidden || isLive) return;
-      setQuotes((l) => step(l, r, 0.0006));
-    }, 1600);
-
     return () => {
       alive = false;
       window.clearTimeout(timer);
-      window.clearInterval(sim);
       document.removeEventListener("visibilitychange", onShow);
     };
   }, []);

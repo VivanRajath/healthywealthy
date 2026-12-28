@@ -39,7 +39,7 @@ export default function Home() {
         <div className="only-wealth">
           <Markets />
         </div>
-        {/* Member stories (components/Testimonials.tsx) are off for the launch; add <Testimonials /> back here when there are real ones. */}
+        {/* Member stories: add a section here once there are real ones (no sample quotes). */}
         <Faq />
         <Enquiry />
       </main>

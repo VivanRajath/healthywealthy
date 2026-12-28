@@ -1,5 +1,6 @@
 import { ArrowUpRight, HeartPulse, Coins, Video, Flame, Users, BookOpen, ChartCandlestick, ShieldCheck } from "lucide-react";
 import { Orb } from "./SButton";
+import { ClassWhen } from "./ClassWhen";
 import { content, img, riskLine } from "@/lib/content";
 import { classes } from "@/lib/classes";
 
@@ -24,7 +25,7 @@ const health = [
   {
     icon: Users,
     title: "The community",
-    text: "Members across India start the day in the same session. Families join together from different cities.",
+    text: "Everyone starts the day in the same live session, from anywhere in India. Bring your family along, from any city.",
     tag: "Free",
   },
 ];
@@ -118,7 +119,9 @@ export function ServicesPage() {
                     {c.name}
                     <ArrowUpRight size={16} aria-hidden />
                   </span>
-                  <span className="pg__classes-when">{c.facts.schedule}</span>
+                  <span className="pg__classes-when">
+                    <ClassWhen slug={c.slug} />
+                  </span>
                 </a>
               </li>
             ))}

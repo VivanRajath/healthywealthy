@@ -3254,3 +3254,18 @@ html.is-ready .hero__switch {
     margin-right: 64px;
   }
 }
+
+/* Challenge calendar: days already gone this round (not attendance; the site does not know who you are). */
+.dots li.past {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: transparent;
+  color: var(--muted);
+}
+
+.k--past {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.chal__stats--2 {
+  grid-template-columns: repeat(2, 1fr);
+}

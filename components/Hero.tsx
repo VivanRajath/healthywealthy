@@ -356,7 +356,7 @@ function Facts() {
           { k: "Live, every morning", v: "5:30 am" },
         ]
       : [
-          { k: live ? (open ? "Gold, USD per oz, live" : "Gold, USD per oz, at close") : "Gold, USD per oz", v: "$" + fmt(gold.price), d: `${c >= 0 ? "+" : ""}${c.toFixed(2)}%`, up: c >= 0 },
+          { k: live ? (open ? "Gold, USD per oz, live" : "Gold, USD per oz, at close") : "Gold, USD per oz", ...(live ? { v: "$" + fmt(gold.price), d: `${c >= 0 ? "+" : ""}${c.toFixed(2)}%`, up: c >= 0 } : { v: "Loading" }) },
           { k: "Profit share", v: "50%" },
           { k: "Other fees", v: "None" },
         ];

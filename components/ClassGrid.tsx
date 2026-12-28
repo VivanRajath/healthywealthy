@@ -7,12 +7,13 @@ import { useTimetable } from "@/lib/useTimetable";
 
 /* Class tiles. Paused classes (Status in the sheet) are hidden; the sheet's summary replaces the tagline when set. */
 export function ClassGrid() {
-  const { t } = useTimetable();
+  const { t, loaded } = useTimetable();
   const rows = new Map(t.classes.map((x) => [x.slug, x]));
+  // Only classes that are in the sheet and Active, once the sheet has loaded.
   return (
-    <div className="classes-grid">
+    <div className="classes-grid" aria-busy={!loaded}>
       {classes
-        .filter((k) => rows.get(k.slug)?.status !== "Paused")
+        .filter((k) => loaded && rows.get(k.slug)?.status === "Active")
         .map((k) => {
           const row = rows.get(k.slug);
           return (
@@ -32,7 +33,7 @@ export function ClassGrid() {
                 <span className="klass__line">{row?.summary || k.tagline}</span>
                 <span className="meta">
                   <span>
-                    <Clock size={13} aria-hidden /> {row?.duration ? `${row.duration} min` : k.facts.duration}
+                    <Clock size={13} aria-hidden /> {row?.duration || 60} min
                   </span>
                   {row?.teacher && <span>with {row.teacher}</span>}
                   <i className="int" role="img" style={{ "--i": k.facts.intensity } as React.CSSProperties} aria-label={`Intensity ${k.facts.intensity} of 5`} />

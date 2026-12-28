@@ -26,25 +26,11 @@ const DAY = 86400000;
 export const REMIND_BEFORE = 30 * 60000;
 export const JOIN_OPENS = 15 * 60000;
 export const BOOK_AHEAD_DAYS = 7;
+// Live classes start on 1 January 2027 (00:00 IST). No session before then is listed, booked or emailed.
+export const CLASSES_START = Date.UTC(2027, 0, 1) - 5.5 * 3600 * 1000;
 
-export const DEFAULT_TIMETABLE: Timetable = {
-  classes: [
-    { slug: "yoga", name: "Yoga", status: "Active", teacher: "", duration: 60 },
-    { slug: "zumba", name: "Zumba", status: "Active", teacher: "", duration: 60 },
-    { slug: "meditation", name: "Meditation", status: "Active", teacher: "", duration: 60 },
-    { slug: "pilates", name: "Pilates", status: "Active", teacher: "", duration: 60 },
-    { slug: "strength-hiit", name: "Strength & HIIT", status: "Active", teacher: "", duration: 60 },
-  ],
-  slots: [
-    { slug: "yoga", days: "Mon to Sat", time: "05:30" },
-    { slug: "zumba", days: "Tue, Thu, Sat", time: "07:15" },
-    { slug: "meditation", days: "Daily", time: "06:00" },
-    { slug: "meditation", days: "Daily", time: "21:30" },
-    { slug: "pilates", days: "Mon, Wed, Fri", time: "07:15" },
-    { slug: "strength-hiit", days: "Tue, Thu, Sat", time: "06:00" },
-  ],
-  cancellations: [],
-};
+/* Empty on purpose: classes and times come only from the admin's Google Sheet, never made-up ones. */
+export const DEFAULT_TIMETABLE: Timetable = { classes: [], slots: [], cancellations: [] };
 
 const DOW = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const DOW_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -135,7 +121,7 @@ export function upcoming(t: Timetable, now: number, opts: { slug?: string; days?
       if (!dows.has(day.dow) || isCancelled(t, slot.slug, day.date)) continue;
       const start = istTime(day.date, mins);
       const end = start + (cls.duration || 60) * 60000;
-      if (end <= now) continue;
+      if (end <= now || start < CLASSES_START) continue;
       out.push({ slug: slot.slug, name: cls.name, key: `${day.date} ${hhmm(mins)}`, date: day.date, time: hhmm(mins), start, end });
     }
   }

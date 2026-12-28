@@ -48,8 +48,9 @@ export function TickerTape() {
             items.map((q) => (
               <span className="tape__item" key={`${copy}-${q.sym}`} aria-hidden={copy === 1}>
                 <span className="tape__sym">{q.sym}</span>
-                <Tick q={q} />
-                <Change q={q} />
+                {/* Prices show only once real ones have loaded, never sample numbers. */}
+                {live && <Tick q={q} />}
+                {live && <Change q={q} />}
               </span>
             ))
           )}

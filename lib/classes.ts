@@ -23,8 +23,8 @@ import { img } from "./content";
 
 /*
   Health classes: the words and photos for each class page. Live times, pauses, teachers and
-  Meet links come from the admin's Google Sheet (lib/sessions.ts, lib/useTimetable.ts);
-  facts.schedule here is only the fallback shown until the sheet answers.
+  Meet links come from the admin's Google Sheet (lib/sessions.ts, lib/useTimetable.ts), and nowhere
+  else: the pages never show made-up times or lengths.
 */
 
 export type HealthClass = {
@@ -35,7 +35,7 @@ export type HealthClass = {
   hero: string;
   heroAlt: string;
   gallery: { src: string; alt: string }[];
-  facts: { duration: string; schedule: string; where: string; level: string; equipment: string; intensity: number };
+  facts: { where: string; level: string; equipment: string; intensity: number };
   about: string[];
   flow: { minutes: string; title: string; text: string }[];
   benefits: { icon: LucideIcon; title: string; text: string }[];
@@ -56,7 +56,7 @@ export const classes: HealthClass[] = [
       { src: img("1545389336-cf090694435e", 1400), alt: "A person in tree pose on a misty mountain" },
       { src: img("1544367567-0f2fcb009e0b", 1400), alt: "A yoga pose silhouetted against the sea at dusk" },
     ],
-    facts: { duration: "45 to 60 min", schedule: "Mon to Sat, 5:30 am", where: "Live on Google Meet", level: "All levels", equipment: "A mat", intensity: 2 },
+    facts: { where: "Live on Google Meet", level: "All levels", equipment: "A mat", intensity: 2 },
     about: [
       "Every session moves through the same shape: arrive and breathe, warm the spine, build heat with standing poses, then slow right down. The coach offers an easier and a harder option for every pose, so beginners and regulars share the same class.",
       "Over a few weeks you will notice it first in small places. Getting out of bed, carrying the shopping, sitting at a desk all afternoon. That is the 1% at work.",
@@ -88,7 +88,7 @@ export const classes: HealthClass[] = [
       { src: img("1547153760-18fc86324498", 1400), alt: "A dancer moving with flowing fabric" },
       { src: img("1535525153412-5a42439a210d", 1400), alt: "A dancer leaping on a city street at night" },
     ],
-    facts: { duration: "45 min", schedule: "Tue, Thu and Sat, 7:15 am", where: "Live on Google Meet", level: "All levels", equipment: "Trainers and water", intensity: 4 },
+    facts: { where: "Live on Google Meet", level: "All levels", equipment: "Trainers and water", intensity: 4 },
     about: [
       "Each class strings together short songs, each with a few easy steps the coach builds on. You never need to know the routine. Follow along, get it wrong, keep moving.",
       "It is the class members bring friends and family to. Kitchen, living room, terrace: anywhere with a little floor space works.",
@@ -120,7 +120,7 @@ export const classes: HealthClass[] = [
       { src: img("1506126613408-eca07ce68773", 1400), alt: "A person meditating on a wooden deck in morning light" },
       { src: img("1552196563-55cd4e45efb3", 1400), alt: "A woman sitting cross-legged on a mat in a quiet studio" },
     ],
-    facts: { duration: "20 to 30 min", schedule: "Daily, 6:00 am and 9:30 pm", where: "Live on Google Meet", level: "All levels", equipment: "A cushion or chair", intensity: 1 },
+    facts: { where: "Live on Google Meet", level: "All levels", equipment: "A cushion or chair", intensity: 1 },
     about: [
       "Each session pairs one breathing technique with one guided practice: body scan, focused attention or loving kindness. The coach talks you through every minute, so there is nothing to get right.",
       "The evening session is gentler and built to help you wind down for sleep. Many members do the morning one on weekdays and the evening one when work runs late.",
@@ -151,7 +151,7 @@ export const classes: HealthClass[] = [
       { src: img("1599901860904-17e6ed7083a0", 1400), alt: "A black and white photo of a mat exercise" },
       { src: img("1552196563-55cd4e45efb3", 1400), alt: "A woman seated on a mat preparing to stretch" },
     ],
-    facts: { duration: "40 min", schedule: "Mon, Wed and Fri, 7:15 am", where: "Live on Google Meet", level: "Beginner to intermediate", equipment: "A mat, a towel for support", intensity: 3 },
+    facts: { where: "Live on Google Meet", level: "Beginner to intermediate", equipment: "A mat, a towel for support", intensity: 3 },
     about: [
       "Pilates is about control rather than speed. Each exercise is done slowly and with attention, so small muscles that support your spine finally get some work.",
       "The coach breaks every movement down and watches form closely, which makes it a good class for anyone who has been told to strengthen their core.",
@@ -182,7 +182,7 @@ export const classes: HealthClass[] = [
       { src: img("1574680096145-d05b474e2155", 1400), alt: "A woman lifting a barbell in a dark gym" },
       { src: img("1517130038641-a774d04afb3c", 1400), alt: "A group training with resistance bands" },
     ],
-    facts: { duration: "30 min", schedule: "Tue, Thu and Sat, 6:00 am", where: "Live on Google Meet", level: "Intermediate, with easier options", equipment: "None, bands optional", intensity: 5 },
+    facts: { where: "Live on Google Meet", level: "Intermediate, with easier options", equipment: "None, bands optional", intensity: 5 },
     about: [
       "Each session alternates strength circuits with short bursts of high-intensity work and planned rest. Everything is bodyweight, so you need nothing more than a little floor space.",
       "The coach shows a lower-impact version of every exercise. Start there, and move up as the weeks go by. Your consistency score cares that you showed up, not how fast you went.",

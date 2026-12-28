@@ -106,13 +106,13 @@ function Schedule({ list, onBook }: { list: Session[]; onBook: (s: Session) => v
 }
 
 export function NextUp() {
-  const { t, now } = useTimetable();
+  const { t, now, loaded } = useTimetable();
   const [booking, setBooking] = useState<{ slug: string; key: string } | null>(null);
   // The page is built ahead of time, so times are only worked out in the browser (no mismatch with the built HTML).
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   const onBook = useCallback((s: Session) => setBooking({ slug: s.slug, key: s.key }), []);
-  if (!ready)
+  if (!ready || !loaded)
     return (
       <div className="health" aria-busy="true">
         <div className="session session--photo" />

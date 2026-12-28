@@ -48,7 +48,7 @@ const story: Record<
         text: "Morning session is live. Tap to open.",
       },
       {
-        icon: "14",
+        icon: "30",
         title: "30 day challenge",
         when: "5:25",
         text: "Day 1. Start your streak today.",

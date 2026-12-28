@@ -7,12 +7,13 @@ import { DEFAULT_TIMETABLE, type Timetable } from "./sessions";
   The live class timetable from /api/timetable (the admin's Google Sheet, via the Worker).
   One request is shared by every component on the page and refreshed every minute,
   and again when the visitor comes back to the tab, so sheet edits show up quickly.
-  Until it arrives (and if it fails) the built-in timetable is used, so nothing jumps.
+  Until it arrives the timetable is empty and "loaded" is false, so the page shows a quiet
+  placeholder instead of made-up times.
 */
 
-type State = { t: Timetable; live: boolean };
+type State = { t: Timetable; live: boolean; loaded: boolean };
 
-let current: State = { t: DEFAULT_TIMETABLE, live: false };
+let current: State = { t: DEFAULT_TIMETABLE, live: false, loaded: false };
 let loading: Promise<void> | null = null;
 let lastLoad = 0;
 const listeners = new Set<(s: State) => void>();
@@ -22,13 +23,13 @@ function load() {
   loading = fetch("/api/timetable", { headers: { Accept: "application/json" } })
     .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
     .then((j: Timetable & { source?: string }) => {
-      if (Array.isArray(j.classes) && j.classes.length) {
-        current = { t: { classes: j.classes, slots: j.slots || [], cancellations: j.cancellations || [] }, live: j.source === "sheet" };
-        listeners.forEach((f) => f(current));
-      }
+      // A fallback answer never replaces a real timetable already on the page.
+      if (Array.isArray(j.classes) && !(j.source !== "sheet" && current.live)) current = { t: { classes: j.classes, slots: j.slots || [], cancellations: j.cancellations || [] }, live: j.source === "sheet", loaded: true };
     })
     .catch(() => {})
     .finally(() => {
+      if (!current.loaded) current = { ...current, loaded: true };
+      listeners.forEach((f) => f(current));
       lastLoad = Date.now();
       loading = null;
     });

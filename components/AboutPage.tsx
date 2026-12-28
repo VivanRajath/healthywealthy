@@ -1,7 +1,7 @@
 import { ArrowUpRight, Footprints, HeartPulse, Wallet, Users, ShieldCheck, Landmark, HandCoins, Ban } from "lucide-react";
 import { Orb } from "./SButton";
+import { ActiveClassCount } from "./ClassWhen";
 import { img, riskLine } from "@/lib/content";
-import { classes } from "@/lib/classes";
 
 /*
   About us. Facts come from the brief (free daily session, copy-trading into the member's
@@ -28,7 +28,7 @@ const beliefs = [
   {
     icon: Users,
     title: "Better together",
-    text: "Members across India start the day in the same session. Streaks and a monthly challenge keep everyone going.",
+    text: "Everyone starts the day in the same live session, from anywhere in India. Streaks and a monthly challenge keep everyone going.",
   },
 ];
 
@@ -42,7 +42,7 @@ const nots = [
 const figs = [
   { k: "Live every morning", v: "5:30", s: "am" },
   { k: "Joining fee", v: "₹0" },
-  { k: "Live classes", v: String(classes.length) },
+  { k: "Live classes", v: <ActiveClassCount /> },
   { k: "Profit share", v: "50", s: "%" },
 ];
 
