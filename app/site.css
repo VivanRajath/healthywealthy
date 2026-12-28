@@ -3261,3 +3261,84 @@ html.is-ready .hero__switch {
 .chal__stats--2 {
   grid-template-columns: repeat(2, 1fr);
 }
+
+/* Health: the fixed morning routine (lib/routine.ts). A plain timeline, no cards. */
+.routine {
+  list-style: none;
+  margin: calc(48px * var(--k)) 0 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.routine__row {
+  display: grid;
+  grid-template-columns: minmax(150px, 220px) 1fr;
+  gap: calc(24px * var(--k));
+  padding: calc(22px * var(--k)) 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.routine__row.is-live {
+  color: inherit;
+}
+
+.routine__time {
+  margin: 0;
+  font: 400 calc(30px * var(--k)) / 1.1 var(--serif);
+  font-variant-numeric: tabular-nums;
+}
+
+.routine__time span {
+  white-space: nowrap;
+}
+
+.routine__time small {
+  margin-left: 6px;
+  font: 400 calc(13px * var(--k)) / 1 inherit;
+  color: var(--muted);
+}
+
+.routine__what h3 {
+  margin: 0 0 6px;
+  font-size: calc(20px * var(--k));
+  font-weight: 500;
+}
+
+.routine__what h3 a,
+.routine__picks a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--sun);
+  text-underline-offset: 4px;
+}
+
+.routine__what p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.routine__picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  font-size: calc(16px * var(--k));
+}
+
+.sub--tight {
+  margin-top: calc(80px * var(--k));
+}
+
+@media (max-width: 640px) {
+  .routine__row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .routine__time {
+    font-size: calc(24px * var(--k));
+  }
+}

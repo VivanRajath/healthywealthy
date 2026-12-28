@@ -13,7 +13,7 @@ const health = [
   {
     icon: Video,
     title: "Live morning session",
-    text: "Yoga and exercise on Google Meet with a real coach. Same time, same link, camera on or off.",
+    text: "Yoga at 5:30 and meditation at 6:00 on Google Meet with a real coach, then a session you pick at 6:15. Camera on or off.",
     tag: "Daily, 5:30 am",
   },
   {

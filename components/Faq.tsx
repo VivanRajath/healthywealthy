@@ -11,13 +11,13 @@ type Cat = "All" | "Health" | "Wealth" | "Challenge";
 const faqs: { cat: Exclude<Cat, "All">; q: string; a: string }[] = [
   {
     cat: "Health",
-    q: "Are the daily yoga and exercise sessions really free?",
+    q: "Are the daily sessions really free?",
     a: "Yes, free for every member.",
   },
   {
     cat: "Health",
     q: "When are the sessions and how do I join?",
-    a: "Every morning at 5:30 am on Google Meet, 30 to 60 minutes. Book once and use the same link daily.",
+    a: "Every morning on Google Meet: yoga at 5:30 am, meditation at 6:00, then at 6:15 you pick Gratitude, Ho'oponopono, Visualization or Water therapy. Book a time and we email your link.",
   },
   {
     cat: "Health",

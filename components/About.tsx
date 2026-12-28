@@ -16,7 +16,7 @@ const sides: { mode: Mode; num: string; label: string; title: string; text: stri
     num: "01",
     label: "Free live sessions",
     title: "Health",
-    text: "Yoga and exercise every morning on Google Meet. 30 to 60 minutes, any level, no fee.",
+    text: "Yoga and meditation every morning on Google Meet, then a session you pick. Any level, no fee.",
     src: img("1544367567-0f2fcb009e0b", 1400),
     alt: "A woman holding a yoga lunge at sunrise",
     cta: "Explore health",

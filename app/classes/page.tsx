@@ -6,7 +6,7 @@ import { ClassGrid } from "@/components/ClassGrid";
 
 export const metadata: Metadata = {
   title: "Classes | 1% Daily Healthy Wealthy",
-  description: "Live classes on Google Meet: yoga, zumba, meditation, pilates and strength. See the next class, the week's times, and book your link.",
+  description: "Live morning sessions on Google Meet: yoga and meditation every day, then gratitude, ho'oponopono, visualization or water therapy. Book your link.",
 };
 
 /* Health side: keeps the sunrise colours whichever side was chosen, like the class pages. */

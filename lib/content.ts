@@ -2,7 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   Video,
   Flower2,
-  Dumbbell,
+  Sparkles,
   SlidersHorizontal,
   Link2,
   Copy,
@@ -61,7 +61,7 @@ export const content: Record<Mode, ModeContent> = {
     image: img("1544367567-0f2fcb009e0b"),
     imageAlt: "A woman holding a yoga pose by the sea at dusk",
     bannerTitle: "Free live yoga, every morning.",
-    bannerText: "30 to 60 minutes on Google Meet.",
+    bannerText: "5:30 to 7:00 am on Google Meet.",
     pillarsHeading: "Show up for one session a day.",
     pillarsSub: "That is the whole commitment.",
     pillars: [
@@ -69,7 +69,7 @@ export const content: Record<Mode, ModeContent> = {
         icon: Video,
         title: "Live on Google Meet",
         line: "A fixed morning time, the same link every day.",
-        detail: "30 to 60 minutes, camera on or off.",
+        detail: "5:30 to 7:00 am, camera on or off.",
       },
       {
         icon: Flower2,
@@ -78,10 +78,10 @@ export const content: Record<Mode, ModeContent> = {
         detail: "Guided flows for every level.",
       },
       {
-        icon: Dumbbell,
-        title: "Strength and movement",
-        line: "Bodyweight strength and cardio, no equipment needed.",
-        detail: "Strength blocks on alternate days.",
+        icon: Sparkles,
+        title: "Mind and habits",
+        line: "Gratitude, ho'oponopono, visualization and water therapy.",
+        detail: "Pick one each morning at 6:15.",
       },
       {
         icon: SlidersHorizontal,
