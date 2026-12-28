@@ -8,7 +8,7 @@ import { useTimetable } from "@/lib/useTimetable";
 import { classOf, clock, relDay, upcoming, type Session } from "@/lib/sessions";
 
 /* Photo for a class: the sheet's "Image link" if set, else the class page photo, else a general one. */
-function photoFor(slug: string, sheetImage?: string) {
+export function photoFor(slug: string, sheetImage?: string) {
   if (sheetImage) return sheetImage;
   const k = getClass(slug) || getClass("yoga");
   return k ? k.hero.replace("w=2400", "w=1400") : "";
