@@ -3168,14 +3168,6 @@ html.is-ready .hero__switch {
   display: block;
 }
 
-.xmas .wa-float__hat {
-  display: block;
-  position: absolute;
-  left: -6px;
-  top: -22px;
-  transform: rotate(-22deg);
-  pointer-events: none;
-}
 
 .wa-float__label {
   padding: 10px 14px;
