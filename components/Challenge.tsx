@@ -8,7 +8,7 @@ import { Orb } from "./SButton";
 import { useClubDay, challengeDay } from "@/lib/launch";
 import { Leaderboard } from "./Leaderboard";
 
-/* The club launched on 6 December 2026, so there are no past winners yet. Add them here as months finish. */
+/* The challenge starts on 1 January 2027, so there are no past winners yet. Add them here as months finish. */
 const winners: { month: string; theme: string; name: string }[] = [];
 
 function Count({ to, suffix }: { to: number; suffix: string }) {
@@ -34,7 +34,7 @@ function Count({ to, suffix }: { to: number; suffix: string }) {
 
 export function Challenge() {
   const reduce = useReducedMotion();
-  // Counts follow the launch date: day 1 is 6 December 2026.
+  // Counts follow the start date: day 1 is 1 January 2027.
   const club = useClubDay();
   const TODAY = challengeDay(club);
   const stats = [
@@ -58,14 +58,14 @@ export function Challenge() {
           <div className="chal__card">
             <div className="chal__head">
               <div>
-                <p className="label">December theme</p>
+                <p className="label">January theme</p>
                 <p className="chal__theme">Core and posture</p>
               </div>
               <a className="btn btn--orb btn--sm" href="/classes/">
                 Join the challenge <Orb />
               </a>
             </div>
-            <ol ref={days} className={`dots${daysIn || reduce ? " is-in" : ""}`} aria-label={TODAY ? `Day ${TODAY} of 30` : "Starts 6 December"}>
+            <ol ref={days} className={`dots${daysIn || reduce ? " is-in" : ""}`} aria-label={TODAY ? `Day ${TODAY} of 30` : "Starts 1 January"}>
               {Array.from({ length: 30 }, (_, i) => i + 1).map((d) => {
                 const state = d > TODAY ? "" : d === TODAY ? "today" : "on";
                 return (
@@ -109,7 +109,7 @@ export function Challenge() {
               ) : (
                 <li>
                   <Trophy size={15} strokeWidth={1.7} aria-hidden />
-                  The first winner is announced in January 2027.
+                  The first winner is announced at the end of January 2027.
                 </li>
               )}
             </ul>

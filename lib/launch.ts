@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react";
 
 /*
-  The club launches on 6 December 2026. Day 1 is that day, counted in India time,
+  The health side (classes, day counter and the 30 day challenge) starts on 1 January 2027. Day 1 is that day, counted in India time,
   so "Day N" ticks over at midnight IST for every visitor wherever they are.
 */
-export const LAUNCH = Date.UTC(2026, 11, 6) - 5.5 * 3600 * 1000; // 6 Dec 2026, 00:00 IST
+export const LAUNCH = Date.UTC(2027, 0, 1) - 5.5 * 3600 * 1000; // 1 Jan 2027, 00:00 IST
 const DAY = 86400000;
 
 /** Club day for a moment in time: 1 on launch day, 0 before it. */

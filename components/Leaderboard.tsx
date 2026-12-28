@@ -58,7 +58,7 @@ export function Leaderboard() {
     {data && !rows.length && (
       <p className="board__empty">
         <Trophy size={16} strokeWidth={1.7} aria-hidden />
-        The board fills in from the first classes. It updates every night at 9 pm.
+        The challenge starts on 1 January. The board fills in from the first classes and updates every night at 9 pm.
       </p>
     )}
     <ol className="board__list" aria-busy={!data}>

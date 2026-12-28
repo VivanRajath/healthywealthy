@@ -12,7 +12,9 @@
 import { istDay } from "../lib/sessions.ts";
 
 const DAY = 86400000;
-const LAUNCH = "2026-12-06"; // Day 1 of the club
+// Day 1 of the challenge. Attendance before this date (trial runs in December 2026) is kept in the
+// database but never counted on the board.
+const LAUNCH = "2027-01-01";
 const TOP = 10;
 
 const dayNo = (date) => Math.round(Date.parse(date + "T00:00:00Z") / DAY);
@@ -46,7 +48,7 @@ export function buildBoard(rows, places, now) {
   const people = new Map();
   for (const r of rows) {
     const date = String(r.session).slice(0, 10);
-    if (date > today) continue;
+    if (date > today || date < LAUNCH) continue;
     const p = people.get(r.email) || { email: r.email, name: r.name, phone: r.phone, days: new Set(), classes: 0, byClass: {} };
     if (r.name) p.name = r.name;
     if (r.phone) p.phone = r.phone;

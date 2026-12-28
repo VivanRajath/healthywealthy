@@ -412,7 +412,7 @@ export function Hero() {
                 </>
               ) : (
                 <>
-                  Day <b>1</b> starts 6 December, 5:30 am
+                  Day <b>1</b> starts 1 January, 5:30 am
                 </>
               )}
             </span>
