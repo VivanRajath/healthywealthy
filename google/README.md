@@ -93,11 +93,24 @@ The class booking system uses a second script file, `google/classes.gs`, in the 
 | Schedule | One row per class time. **Days**: `Daily`, `Mon to Sat`, `Tue, Thu, Sat`, `Weekdays` or `Weekends`. **Time**: 24 hour India time, like `05:30` or `17:15`. Moving a time emails people booked on the old time. |
 | Cancellations | One row per day off: date, class ID (or `All`), and a reason that goes in the email. |
 
-**Tabs the website fills in (look, don't edit):** Class bookings (status goes Booked, Link sent, Reminded, Joined, or Cancelled), Nightly schedule (who gets the 9 pm email), Class reminders (who gets the link before every session of one class), Attendance (everyone who opened a join link: date, time, class, teacher, name, email, phone; the source for the leaderboard), one "Yoga attendance", "Zumba attendance" and so on tab per class (each appears on that class's first attendee), Leaderboard (month) and Leaderboard (all time) (rewritten every night at 9 pm from Attendance; the website shows the top 10 with first name, last initial and city only), Email log (every email, and whether it was sent).
+**Tabs the website fills in (look, don't edit):** Class bookings (status goes Booked, Link sent, Reminded, Joined, or Cancelled), Nightly schedule (who gets the 9 pm email), Class reminders (who gets the link before every session of one class), Attendance (everyone who opened a join link: date, time, class, teacher, name, email, phone; the source for the leaderboard), one "Yoga attendance", "Meditation attendance" and so on tab per class (each appears on that class's first attendee), Leaderboard (month) and Leaderboard (all time) (rewritten every night at 9 pm from Attendance; the website shows the top 10 with first name, last initial and city only), Email log (every email, and whether it was sent).
 
-**Adding a new class:** add it to Classes and Schedule and it can be booked straight away from the class times, but a new class also needs a page on the website with its photos and description. Send the details to the developer for that. Run **Update the class dropdowns** after adding one.
+**Adding a new class:** the class IDs with a page on the website are yoga, meditation, gratitude, hooponopono, visualization and water-therapy (they are also listed at the top of `classes.gs` as WEBSITE_PAGES, and **checkTimetable** warns about any other Active class). To add one, put it in Classes and Schedule and it can be booked straight away from the class times, but a new class also needs a page on the website with its photos and description. Send the details to the developer for that. Run **Update the class dropdowns** after adding one.
 
-**Google Meet limit:** on a free Google account, group calls end at 60 minutes. For 60 minute classes, use a Google Workspace or Google One plan for the host account, or keep classes to 55 minutes.
+**Google Meet limit:** on a free Google account, group calls end at 60 minutes. The morning sessions are 15 to 30 minutes, so this only matters if a class is made longer.
+
+**The morning routine (from 1 January 2027):**
+
+| Time (IST) | What | In the sheet |
+| --- | --- | --- |
+| 5:00 | Wake up | Not in the sheet (fixed on the website) |
+| 5:00 to 5:30 | Fresh up | Not in the sheet (fixed on the website) |
+| 5:30 to 6:00 | Yoga, every day | `yoga`, Daily, `05:30`, 30 min |
+| 6:00 to 6:15 | Meditation, every day | `meditation`, Daily, `06:00`, 15 min |
+| 6:15 to 6:30 | Pick one: Gratitude, Ho'oponopono, Visualization or Water therapy | `gratitude`, `hooponopono`, `visualization`, `water-therapy`, each Daily, `06:15`, 15 min |
+| 6:30 to 7:00 | Stock market trading awareness | Not in the sheet (shown on the website, not booked) |
+
+Every class with the same time on the same day shows on the website as "Choose one", and each member books the one they want. To run only one of the four on a day, give it its own row with that day (for example `gratitude`, `Mon`, `06:15`) instead of `Daily`; the website then shows just that one. To stop one for a while, set its Status to Paused.
 
 ## Changing the script later
 

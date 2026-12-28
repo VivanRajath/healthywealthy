@@ -49,21 +49,31 @@ function classBook() {
 
 var CLASS_TYPES = { timetable: 1, booking: 1, subscriber: 1, classsub: 1, attendance: 1, leaderboard: 1, status: 1, emaillog: 1 };
 
+/*
+  The club morning (India time): wake up 5:00, fresh up 5:00 to 5:30, then the bookable sessions
+  below, then stock market trading awareness 6:30 to 7:00 (shown on the website, not booked here).
+  Yoga and Meditation run every day. At 6:15 members pick one of four sessions and book it:
+  every class scheduled at the same time shows on the website as a choice of one.
+*/
 var DEFAULT_CLASSES = [
-  ["yoga", "Yoga", "Active", "", "", 60, ""],
-  ["zumba", "Zumba", "Active", "", "", 60, ""],
-  ["meditation", "Meditation", "Active", "", "", 60, ""],
-  ["pilates", "Pilates", "Active", "", "", 60, ""],
-  ["strength-hiit", "Strength & HIIT", "Active", "", "", 60, ""],
+  ["yoga", "Yoga", "Active", "", "", 30, "Every day"],
+  ["meditation", "Meditation", "Active", "", "", 15, "Every day, after yoga"],
+  ["gratitude", "Gratitude", "Active", "", "", 15, "6:15 choice"],
+  ["hooponopono", "Ho'oponopono", "Active", "", "", 15, "6:15 choice"],
+  ["visualization", "Visualization", "Active", "", "", 15, "6:15 choice"],
+  ["water-therapy", "Water therapy", "Active", "", "", 15, "6:15 choice"],
 ];
 var DEFAULT_SCHEDULE = [
-  ["yoga", "Mon to Sat", "05:30", ""],
-  ["zumba", "Tue, Thu, Sat", "07:15", ""],
-  ["meditation", "Daily", "06:00", "Morning"],
-  ["meditation", "Daily", "21:30", "Night"],
-  ["pilates", "Mon, Wed, Fri", "07:15", ""],
-  ["strength-hiit", "Tue, Thu, Sat", "06:00", ""],
+  ["yoga", "Daily", "05:30", ""],
+  ["meditation", "Daily", "06:00", ""],
+  ["gratitude", "Daily", "06:15", "Pick one at 6:15"],
+  ["hooponopono", "Daily", "06:15", "Pick one at 6:15"],
+  ["visualization", "Daily", "06:15", "Pick one at 6:15"],
+  ["water-therapy", "Daily", "06:15", "Pick one at 6:15"],
 ];
+
+/* Class IDs that have a page on the website (lib/classes.ts). A new class needs a page from the developer. */
+var WEBSITE_PAGES = ["yoga", "meditation", "gratitude", "hooponopono", "visualization", "water-therapy"];
 
 /* Called from doPost in forms.gs for the class types. */
 function handleClass(type, d) {
@@ -272,6 +282,8 @@ function checkTimetable() {
   });
   t.classes.forEach(function (c, i) {
     if (c.status === "Active" && !/^https:\/\/meet\.google\.com\//.test(c.meet)) problems.push("Classes row " + (i + 2) + ": " + c.name + " has no Google Meet link yet.");
+    if (c.status === "Active" && WEBSITE_PAGES.indexOf(c.id) < 0) problems.push("Classes row " + (i + 2) + ": " + c.name + " (" + c.id + ") has no page on the website yet. It can be booked, but ask the developer for its page.");
+    if (c.status === "Active" && !t.slots.some(function (s) { return s.id === c.id; })) problems.push("Classes row " + (i + 2) + ": " + c.name + " is Active but has no time in Schedule.");
   });
   var active = t.classes.filter(function (c) { return c.status === "Active"; }).length;
   var msg =
