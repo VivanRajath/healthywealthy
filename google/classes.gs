@@ -24,6 +24,7 @@ var CLASS_TABS = {
   classes: { name: "Classes", headers: ["Class ID", "Name", "Status", "Meet link", "Teacher", "Duration (min)", "Notes", "Summary (shown on the website)", "Image link"] },
   schedule: { name: "Schedule", headers: ["Class ID", "Days", "Time (IST, 24h)", "Notes"] },
   cancel: { name: "Cancellations", headers: ["Date (YYYY-MM-DD)", "Class ID or All", "Reason (shown in the email)"] },
+  quotes: { name: "Quotes", headers: ["Quote (one per day, in order)", "By (optional)"] },
   bookings: {
     name: "Class bookings",
     headers: ["Booking ID", "Booked at (IST)", "Name", "Phone", "Email", "Place", "Class", "Session", "Status", "Nightly schedule"],
@@ -50,30 +51,40 @@ function classBook() {
 var CLASS_TYPES = { timetable: 1, booking: 1, subscriber: 1, classsub: 1, attendance: 1, leaderboard: 1, status: 1, emaillog: 1 };
 
 /*
-  The club morning (India time): wake up 5:00, fresh up 5:00 to 5:30, then the bookable sessions
-  below, then stock market trading awareness 6:30 to 7:00 (shown on the website, not booked here).
-  Yoga and Meditation run every day. At 6:15 members pick one of four sessions and book it:
-  every class scheduled at the same time shows on the website as a choice of one.
+  The club morning (India time). Google Meet ends free calls at 60 minutes, so there are two calls:
+  Meet link 1, 5:30 to 6:00: Yoga and Meditation, every day.
+  Break, 6:00 to 6:10.
+  Meet link 2, 6:10: the day's session (15 minutes), one of Gratitude, Ho'oponopono, Visualization or
+  Water therapy, then stock market trading awareness (6:25 to 6:55) on the same call. Paste the same
+  link 2 in all four rows of Classes. Days for the four are left for the admin to fill in.
+  5:00: the morning email (a quote from the Quotes tab and the day's Join links) to daily subscribers.
 */
 var DEFAULT_CLASSES = [
-  ["yoga", "Yoga", "Active", "", "", 30, "Every day"],
-  ["meditation", "Meditation", "Active", "", "", 15, "Every day, after yoga"],
-  ["gratitude", "Gratitude", "Active", "", "", 15, "6:15 choice"],
-  ["hooponopono", "Ho'oponopono", "Active", "", "", 15, "6:15 choice"],
-  ["visualization", "Visualization", "Active", "", "", 15, "6:15 choice"],
-  ["water-therapy", "Water therapy", "Active", "", "", 15, "6:15 choice"],
+  ["yoga-meditation", "Yoga and Meditation", "Active", "", "", 30, "Meet link 1, every day"],
+  ["gratitude", "Gratitude", "Active", "", "", 15, "Meet link 2"],
+  ["hooponopono", "Ho'oponopono", "Active", "", "", 15, "Meet link 2"],
+  ["visualization", "Visualization", "Active", "", "", 15, "Meet link 2"],
+  ["water-therapy", "Water therapy", "Active", "", "", 15, "Meet link 2"],
 ];
 var DEFAULT_SCHEDULE = [
-  ["yoga", "Daily", "05:30", ""],
-  ["meditation", "Daily", "06:00", ""],
-  ["gratitude", "Daily", "06:15", "Pick one at 6:15"],
-  ["hooponopono", "Daily", "06:15", "Pick one at 6:15"],
-  ["visualization", "Daily", "06:15", "Pick one at 6:15"],
-  ["water-therapy", "Daily", "06:15", "Pick one at 6:15"],
+  ["yoga-meditation", "Daily", "05:30", "Meet link 1"],
+  ["gratitude", "", "06:10", "Fill in the days"],
+  ["hooponopono", "", "06:10", "Fill in the days"],
+  ["visualization", "", "06:10", "Fill in the days"],
+  ["water-therapy", "", "06:10", "Fill in the days"],
+];
+var DEFAULT_QUOTES = [
+  ["One percent better than yesterday is enough. Do it again tomorrow.", ""],
+  ["You do not need a perfect morning. You only need to show up for this one.", ""],
+  ["Small steps, taken every day, go further than big plans that wait.", ""],
+  ["Calm is a skill. Every morning you practise it, it gets easier.", ""],
+  ["Start with gratitude and the day has already gone a little right.", ""],
+  ["Consistency beats intensity. Come back, even on the slow days.", ""],
+  ["Your future self is built from ordinary mornings like this one.", ""],
 ];
 
 /* Class IDs that have a page on the website (lib/classes.ts). A new class needs a page from the developer. */
-var WEBSITE_PAGES = ["yoga", "meditation", "gratitude", "hooponopono", "visualization", "water-therapy"];
+var WEBSITE_PAGES = ["yoga-meditation", "gratitude", "hooponopono", "visualization", "water-therapy"];
 
 /* The "<Class> attendance" tab for one class name, like "Yoga attendance". */
 function classAttendanceTab_(name) {
@@ -161,7 +172,11 @@ function readTimetable_() {
     .map(function (r) {
       return { date: text(r[0], "yyyy-MM-dd"), id: text(r[1]) || "All", reason: text(r[2]) };
     });
-  return { ok: true, classes: classes, slots: slots, cancellations: cancellations };
+  // The 5:00 am email takes one quote a day from here, in order, then starts again.
+  var quotes = rows(CLASS_TABS.quotes)
+    .filter(function (r) { return text(r[0]); })
+    .map(function (r) { return { text: text(r[0]), by: text(r[1]) }; });
+  return { ok: true, classes: classes, slots: slots, cancellations: cancellations, quotes: quotes };
 }
 
 /* ---------------- Writing ---------------- */
@@ -251,6 +266,8 @@ function setupClasses() {
   var schedule = classSheet_(CLASS_TABS.schedule);
   if (schedule.getLastRow() === 1) schedule.getRange(2, 1, DEFAULT_SCHEDULE.length, 4).setValues(DEFAULT_SCHEDULE);
   var cancel = classSheet_(CLASS_TABS.cancel);
+  var quotes = classSheet_(CLASS_TABS.quotes);
+  if (quotes.getLastRow() === 1) quotes.getRange(2, 1, DEFAULT_QUOTES.length, 2).setValues(DEFAULT_QUOTES);
   ["bookings", "subs", "csubs", "attendance", "boardMonth", "boardAll", "log"].forEach(function (k) { classSheet_(CLASS_TABS[k]); });
   syncClassTabs();
 
@@ -303,13 +320,14 @@ function checkTimetable() {
   t.slots.forEach(function (s, i) {
     if (ids.indexOf(s.id) < 0) problems.push("Schedule row " + (i + 2) + ": class ID '" + s.id + "' is not in Classes.");
     if (!/^\d{1,2}[:.]\d{2}(\s*[ap]m)?$/i.test(s.time)) problems.push("Schedule row " + (i + 2) + ": time '" + s.time + "' should look like 05:30 or 17:15.");
-    if (!s.days) problems.push("Schedule row " + (i + 2) + ": Days is empty.");
+    if (!s.days) problems.push("Schedule row " + (i + 2) + ": Days is empty, so " + s.id + " does not show on the website yet.");
   });
   t.classes.forEach(function (c, i) {
     if (c.status === "Active" && !/^https:\/\/meet\.google\.com\//.test(c.meet)) problems.push("Classes row " + (i + 2) + ": " + c.name + " has no Google Meet link yet.");
     if (c.status === "Active" && WEBSITE_PAGES.indexOf(c.id) < 0) problems.push("Classes row " + (i + 2) + ": " + c.name + " (" + c.id + ") has no page on the website yet. It can be booked, but ask the developer for its page.");
     if (c.status === "Active" && !t.slots.some(function (s) { return s.id === c.id; })) problems.push("Classes row " + (i + 2) + ": " + c.name + " is Active but has no time in Schedule.");
   });
+  if (!t.quotes.length) problems.push("Quotes tab is empty: the 5:00 am email uses the website's built-in quotes until you add some.");
   var active = t.classes.filter(function (c) { return c.status === "Active"; }).length;
   var msg =
     active + " active classes, " + t.slots.length + " class times, " + t.cancellations.length + " cancellations.\n\n" +
@@ -337,7 +355,7 @@ var SITE_BOARD_URL = "https://healthywealthy.club/api/leaderboard/refresh";
 */
 function onClassesEdit(e) {
   var name = e && e.range ? e.range.getSheet().getName() : "";
-  var watched = [CLASS_TABS.classes.name, CLASS_TABS.schedule.name, CLASS_TABS.cancel.name];
+  var watched = [CLASS_TABS.classes.name, CLASS_TABS.schedule.name, CLASS_TABS.cancel.name, CLASS_TABS.quotes.name];
   if (name === CLASS_TABS.boardMonth.name || name === CLASS_TABS.boardAll.name) return pushBoard();
   if (name && watched.indexOf(name) < 0) return;
   pushTimetable();

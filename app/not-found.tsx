@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 const links = [
   { href: "/services", label: "Services", note: "Sessions, classes and copy-trading", Icon: LayoutGrid },
-  { href: "/classes/yoga", label: "Yoga class", note: "Live every morning at 5:30 am", Icon: HeartPulse },
+  { href: "/classes/yoga-meditation", label: "Yoga and Meditation", note: "Live every morning at 5:30 am", Icon: HeartPulse },
   { href: "/about", label: "About us", note: "Who we are and what we believe", Icon: Info },
 ];
 

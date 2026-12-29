@@ -44,7 +44,7 @@ const sections: LegalSection[] = [
       <ul>
         <li>To register you, answer your enquiry and contact you about the club by phone, WhatsApp or email.</li>
         <li>To book your classes and send your confirmations, join links, reminders and any changes.</li>
-        <li>To send the nightly class schedule or the link before every class, only if you tick the box for it.</li>
+        <li>To send the 5:00 am morning email (a quote and the day's session links) or the link before every class, only if you tick the box for it.</li>
         <li>To run the 30 day challenge and its leaderboard.</li>
         <li>To keep the website safe from spam and misuse.</li>
       </ul>

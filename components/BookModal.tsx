@@ -10,8 +10,8 @@ import { classOf, clock, relDay, startsIn, upcoming, type Session } from "@/lib/
 import { contact } from "@/lib/contact";
 
 /*
-  Book a class: name, phone, email, place, which session, and "send me the schedule every
-  night at 9 pm". Within 30 minutes of the class (or during it) the join link is emailed
+  Book a class: name, phone, email, place, which session, and "email me every morning at 5:00"
+  (a quote and that day's join links). Within 30 minutes of the class (or during it) the join link is emailed
   straight away; otherwise a confirmation now and the link 30 minutes before.
   Server side: worker/classes.js.
 */
@@ -211,7 +211,7 @@ export function BookModal({ open, onClose, slug, session }: { open: boolean; onC
               </label>
               <label className="bk__daily bk__daily--next">
                 <input type="checkbox" checked={daily} onChange={(e) => setDaily(e.target.checked)} />
-                <span>Send me the full class schedule every night at 9 pm</span>
+                <span>Email me every morning at 5:00 am: a quote and all of today's session links</span>
               </label>
 
               <input className="reg__hp" type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden />

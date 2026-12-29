@@ -119,7 +119,7 @@ export function AboutPage() {
               <img src={img("1588286840104-8957b019727f", 1000)} alt="A group holding a warrior pose together in a studio" loading="lazy" />
               <span>01 / Health</span>
               <h3>Move every morning</h3>
-              <p>Free live yoga and meditation on Google Meet from 5:30 am, a session you pick and a 30 day challenge.</p>
+              <p>Free live yoga and meditation on Google Meet from 5:30 am, a short session for the mind and a 30 day challenge.</p>
               <em>
                 Health services <ArrowUpRight size={16} aria-hidden />
               </em>

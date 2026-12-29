@@ -81,7 +81,7 @@ export const content: Record<Mode, ModeContent> = {
         icon: Sparkles,
         title: "Mind and habits",
         line: "Gratitude, ho'oponopono, visualization and water therapy.",
-        detail: "Pick one each morning at 6:15.",
+        detail: "One each morning at 6:10.",
       },
       {
         icon: SlidersHorizontal,

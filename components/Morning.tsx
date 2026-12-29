@@ -12,7 +12,7 @@ import { Orb } from "./SButton";
   The morning timetable on the Health section, and the way to book from it.
   Fixed parts (wake up, fresh up, trading awareness) come from lib/routine.ts; every bookable
   session comes from the Google Sheet for the chosen day. Sessions that share a start time are
-  shown as a choice of one, so the 6:15 options follow whatever the sheet says.
+  shown as a choice of one. Steps marked ifNoSession stand in when the sheet has nothing at that minute.
   Top: the "dawn bar", 5:00 to 7:00 drawn as the sky getting lighter, one segment per part.
 */
 
@@ -38,12 +38,14 @@ export function Morning() {
   const chosen = day && days.includes(day) ? day : days[0];
 
   const rows = useMemo<Row[]>(() => {
-    const out: Row[] = routine.map((r) => ({ kind: "fixed", ...r }));
     const byTime = new Map<number, Session[]>();
     for (const s of list.filter((x) => x.date === chosen)) {
       const k = parseTime(s.time);
       byTime.set(k, [...(byTime.get(k) || []), s]);
     }
+    const out: Row[] = routine
+      .filter((r) => !(r.ifNoSession && byTime.has(r.from)))
+      .map(({ from, to, title, text }) => ({ kind: "fixed", from, to, title, text }));
     for (const [from, group] of byTime) {
       const to = from + Math.max(...group.map((s) => classOf(t, s.slug)?.duration || 60));
       out.push(group.length === 1 ? { kind: "one", from, to, s: group[0] } : { kind: "pick", from, to, list: group });
@@ -165,7 +167,7 @@ export function Morning() {
         })}
       </ol>
       {!busy && !days.length && <p className="mo__empty">Session times show here once the timetable is set.</p>}
-      <BookModal open={!!booking} onClose={() => setBooking(null)} slug={booking?.slug || "yoga"} session={booking?.key} />
+      <BookModal open={!!booking} onClose={() => setBooking(null)} slug={booking?.slug || "yoga-meditation"} session={booking?.key} />
     </div>
   );
 }

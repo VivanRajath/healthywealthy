@@ -364,7 +364,7 @@ export default {
     }
   },
 
-  // Cron (wrangler.jsonc): every 5 minutes for reminders, and 15:30 UTC (21:00 IST) for tomorrow's schedule.
+  // Cron (wrangler.jsonc): every 5 minutes for reminders and the 5:00 IST morning email, and 15:30 UTC (21:00 IST) for the leaderboard.
   async scheduled(event, env, ctx) {
     if (event.cron === "30 15 * * *") {
       await rebuildBoard(env, ctx, mirror).catch((e) => console.log("leaderboard failed", String(e)));

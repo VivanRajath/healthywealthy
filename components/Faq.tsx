@@ -17,7 +17,7 @@ const faqs: { cat: Exclude<Cat, "All">; q: string; a: string }[] = [
   {
     cat: "Health",
     q: "When are the sessions and how do I join?",
-    a: "Every morning on Google Meet: yoga at 5:30 am, meditation at 6:00, then at 6:15 you pick Gratitude, Ho'oponopono, Visualization or Water therapy. Book a time and we email your link.",
+    a: "Every morning on Google Meet. Yoga and Meditation from 5:30 to 6:00, a 10 minute break, then the day's session at 6:10 (Gratitude, Ho'oponopono, Visualization or Water therapy) followed by stock market trading awareness. Book a session, or get the links every morning at 5:00 by email.",
   },
   {
     cat: "Health",

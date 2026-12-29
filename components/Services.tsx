@@ -47,7 +47,7 @@ const health: Part[] = [
     tag: "Movement",
     title: "Live morning sessions",
     lead: "Free, every morning.",
-    text: "Yoga and meditation on Google Meet with a real coach every morning, then a short session you pick.",
+    text: "Yoga and meditation on Google Meet with a real coach every morning, then a short session for the mind.",
     points: ["5:30 to 7:00 am", "Every day"],
     src: img("1588286840104-8957b019727f", 900),
     alt: "A group holding a warrior pose together in a studio",

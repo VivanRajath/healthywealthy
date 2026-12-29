@@ -1,5 +1,5 @@
 /*
-  Class bookings, join links, reminders and the nightly schedule.
+  Class bookings, join links, reminders and the 5:00 am morning email.
 
   - The timetable (classes, times, Meet links, pauses, cancellations) is edited by the admin in
     the Google Sheet and read through the Apps Script (google/forms.gs), cached for 2 minutes.
@@ -10,8 +10,9 @@
     also copied to the sheet for the team to see.
   - Emails go through Brevo (secret BREVO_KEY). Without the key, emails are only logged
     ("test, not sent"), so everything can be tried safely.
-  - The cron (wrangler.jsonc) runs every 5 minutes for reminders and cancellations, and at
-    21:00 IST for tomorrow's schedule.
+  - The cron (wrangler.jsonc) runs every 5 minutes for reminders, cancellations and, from 5:00 IST,
+    the morning email (a quote and that day's join links) to daily subscribers. The 21:00 IST run
+    rebuilds the leaderboard and tidies counters; it no longer sends email.
 */
 import {
   DEFAULT_TIMETABLE,
@@ -26,6 +27,7 @@ import {
   slugify,
   upcoming,
 } from "../lib/sessions.ts";
+import { STARTER_QUOTES, quoteFor } from "../lib/quotes.ts";
 
 const SITE = "https://healthywealthy.club";
 const FROM = { name: "1% Daily Healthy Wealthy", email: "contact@healthywealthy.club" };
@@ -141,7 +143,10 @@ function normalise(raw) {
   const cancellations = (raw.cancellations || [])
     .map((c) => ({ date: String(c.date || "").slice(0, 10), slug: /^all$/i.test(String(c.id || "").trim()) ? "all" : slugify(c.id), reason: String(c.reason || "").trim() }))
     .filter((c) => /^\d{4}-\d{2}-\d{2}$/.test(c.date));
-  return { classes, slots, cancellations, source: "sheet" };
+  const quotes = (raw.quotes || [])
+    .map((q) => ({ text: String((q && q.text) || "").replace(/\s+/g, " ").trim().slice(0, 400), by: String((q && q.by) || "").replace(/\s+/g, " ").trim().slice(0, 80) }))
+    .filter((q) => q.text);
+  return { classes, slots, cancellations, quotes, source: "sheet" };
 }
 
 /*
@@ -580,7 +585,7 @@ function page(title, body, status = 200) {
 
 /**
   /join/<booking token>
-  /join/d/<nightly subscriber token>/<slug>/<YYYY-MM-DD>/<HHMM>
+  /join/d/<morning email subscriber token>/<slug>/<YYYY-MM-DD>/<HHMM>
   /join/c/<class subscriber token>/<slug>/<YYYY-MM-DD>/<HHMM>
 */
 export async function join(url, env, ctx, record = true) {
@@ -595,7 +600,7 @@ export async function join(url, env, ctx, record = true) {
     if (!sub || sub.status !== "Active" || (sub.slug && sub.slug !== slugify(parts[3])))
       return page("Link not valid", `<h1>This link has expired</h1><p>Book the class on the website to get a fresh link.</p><a class="btn" href="/#classes">See classes</a>`, 404);
     person = sub;
-    via = parts[1] === "d" ? "nightly schedule" : "every-class reminder";
+    via = parts[1] === "d" ? "morning email" : "every-class reminder";
     slug = slugify(parts[3]);
     key = `${parts[4]} ${parts[5].slice(0, 2)}:${parts[5].slice(2, 4)}`;
   } else if (parts.length === 2) {
@@ -638,7 +643,7 @@ export async function unsubscribe(request, url, env, ctx) {
   const csub = sub ? null : await env.DB.prepare("SELECT token, class_name FROM class_subs WHERE token = ?").bind(tok).first();
   const booking = sub || csub ? null : await env.DB.prepare("SELECT token, email, class_name, session, status FROM bookings WHERE token = ?").bind(tok).first();
   if (!sub && !csub && !booking) return page("Not found", `<h1>Link not recognised</h1><p>Email ${FROM.email} and we'll take you off the list.</p>`, 404);
-  const what = sub ? "the nightly class schedule" : csub ? `the link before every ${esc(csub.class_name)} class` : `reminders for ${esc(booking.class_name)} on ${dayLabel(booking.session.slice(0, 10))}`;
+  const what = sub ? "the 5:00 am morning email" : csub ? `the link before every ${esc(csub.class_name)} class` : `reminders for ${esc(booking.class_name)} on ${dayLabel(booking.session.slice(0, 10))}`;
   if (request.method !== "POST") {
     return page("Stop emails", `<h1>Stop ${what}?</h1><form method="post"><button type="submit">Yes, stop these emails</button></form>`);
   }
@@ -666,8 +671,9 @@ export async function tick(env, ctx) {
   const run = await startRun(env);
   try {
     await sendDue(env, ctx, t, now, run, changes);
-    // Anyone the 9 pm run did not reach. From 9:05, so it never runs alongside it.
-    if (!runOver(run) && istStamp(now).slice(11, 16) >= "21:05") await sendNightly(env, ctx, t, now, run);
+    // The morning email, from 5:00 IST. A long list carries on in the next runs, until 6:50.
+    const hm = istStamp(now).slice(11, 16);
+    if (!runOver(run) && hm >= "05:00" && hm < "06:50") await sendMorning(env, ctx, t, now, run);
   } finally {
     await endRun(env, ctx, run);
   }
@@ -748,32 +754,32 @@ async function sendDue(env, ctx, t, now, run, changes) {
   }
 }
 
-/** 21:00 IST: tomorrow's classes to everyone on the nightly schedule. A long list carries on in tick. */
-export async function nightly(env, ctx) {
+/** 21:00 IST: tidy yesterday's form counters. (The morning email replaced the 9 pm schedule.) */
+export async function nightly(env) {
   if (!env.DB) return;
-  const now = Date.now();
-  // Yesterday's form counters are not needed any more.
-  await env.DB.prepare("DELETE FROM meta WHERE key >= 'lim:' AND key < ?").bind("lim:" + istDay(now).date).run().catch(() => {});
-  const t = await timetable(env, ctx, true);
-  const run = await startRun(env);
-  try {
-    await sendNightly(env, ctx, t, now, run);
-  } finally {
-    await endRun(env, ctx, run);
-  }
+  await env.DB.prepare("DELETE FROM meta WHERE key >= 'lim:' AND key < ?").bind("lim:" + istDay(Date.now()).date).run().catch(() => {});
 }
 
-async function sendNightly(env, ctx, t, now, run) {
-  const tomorrow = istDay(now + DAY).date;
-  const mark = "nightly:" + tomorrow;
-  // Set once everyone has been sent tomorrow's schedule.
+/*
+  5:00 IST: to everyone on the daily list, one email with the day's quote (the sheet's Quotes tab,
+  or the starter list) and a Join link for each of today's sessions. One email per person per day
+  keeps well inside the daily email limit.
+*/
+async function sendMorning(env, ctx, t, now, run) {
+  const today = istDay(now).date;
+  const mark = "morning:" + today;
+  // Set once everyone has had today's email.
   if (await env.DB.prepare("SELECT value FROM meta WHERE key = ?").bind(mark).first()) return;
-  const sessions = upcoming(t, now, { days: 2 }).filter((s) => s.date === tomorrow);
+  const sessions = upcoming(t, now, { days: 1 }).filter((s) => s.date === today);
   if (!sessions.length) return;
+  const quote = quoteFor(t.quotes && t.quotes.length ? t.quotes : STARTER_QUOTES, today);
   const subs = await env.DB.prepare(
     "SELECT * FROM subscribers s WHERE s.status = 'Active' AND NOT EXISTS (SELECT 1 FROM class_sub_sent x WHERE x.token = s.token AND x.session = ?) LIMIT 250"
   ).bind(mark).all();
   let waiting = 0;
+  const quoteHtml = quote
+    ? `<span style="display:block;margin:0 0 20px;padding:16px 20px;border-left:3px solid #047409;background:#f4f8f2;font-family:Georgia,serif;font-size:19px;line-height:1.5;color:#021b45;">&ldquo;${esc(quote.text)}&rdquo;${quote.by ? `<span style="display:block;margin-top:8px;font-family:Segoe UI,Helvetica,Arial,sans-serif;font-size:13px;color:#6b7280;">${esc(quote.by)}</span>` : ""}</span>`
+    : "";
   for (const sub of subs.results || []) {
     if (runOver(run)) return;
     const first = String(sub.name || "").split(" ")[0] || "there";
@@ -784,19 +790,19 @@ async function sendNightly(env, ctx, t, now, run) {
     });
     const unsub = unsubUrl(sub.token);
     const m = {
-      heading: `Tomorrow's classes, ${esc(first)}`,
-      intro: `Here is the schedule for <b>${dayLabel(tomorrow)}</b>. Each Join link opens 15 minutes before its class.`,
+      heading: `Good morning, ${esc(first)}`,
+      intro: `${quoteHtml}Here are today's sessions, <b>${dayLabel(today)}</b>. Each Join link opens 15 minutes before its session.`,
       rows,
-      note: "Times are India time (IST). Not your thing any more? Use the link below to stop these emails.",
+      note: "Times are India time (IST). Stock market trading awareness follows the 6:10 session on the same Meet link. Not your thing any more? Use the link below to stop these emails.",
       unsub,
     };
     const r = await sendEmail(env, ctx, {
       to: sub.email,
       name: sub.name,
-      subject: `Tomorrow's classes: ${dayLabel(tomorrow)}`,
+      subject: `Good morning: today's sessions, ${dayLabel(today)}`,
       html: layout(m),
-      text: plain(`${m.heading}\n\n` + sessions.map((s) => `${clock(s.time)} ${s.name}`).join("\n")),
-      type: "nightly",
+      text: plain(`Good morning, ${first}\n\n${quote ? `"${quote.text}"${quote.by ? ` (${quote.by})` : ""}\n\n` : ""}` + sessions.map((s) => `${clock(s.time)} ${s.name}: ${SITE}/join/d/${sub.token}/${s.slug}/${s.date}/${s.time.replace(":", "")}`).join("\n")),
+      type: "morning",
       ref: sub.token,
       unsub,
     }, run);
